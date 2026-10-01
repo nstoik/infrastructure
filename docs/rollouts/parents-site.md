@@ -6,8 +6,8 @@
 ## Status summary
 
 - **Plan A — Barn renter VLAN**: ✅ Complete. Fiber run, switches installed, VLAN 30 + firewall rules configured.
-- **Plan B — `client_parents` inventory + new Proxmox nodes**: 🔲 Repo work not started. pve1 is physically up; pve2 fully staged (OS, network, root access) and ready for on-site rack-in.
-- **Plan C — Frigate, PBS**: 🔲 Pending Plan B. C.1 VM migration physically done; Tailscale/Ansible verification pending. PBS box (old node) fully staged (wiped, OS, network, root access) and ready for on-site rack-in (C.3).
+- **Plan B — `client_parents` inventory + new Proxmox nodes**: 🔲 Repo work not started. pve1 and pve2 are both racked and online (verified 2026-10-01).
+- **Plan C — Frigate, PBS**: 🔲 Pending Plan B. C.1 VM migration physically done; Tailscale/Ansible verification pending. PBS box (old node) racked and online (verified 2026-10-01); datastore config pending (C.3).
 
 ## Shared facts
 
@@ -15,11 +15,11 @@
 - WiFi/user LAN: `10.200.2.0/24` (separate, not managed here).
 - Hosts:
   - `pve1.internal.arniekaren.ca` → `10.200.1.4` (house, up). System hostname is `pve`; inventory uses `pve1` with `ansible_host: 10.200.1.4` — no system rename needed.
-  - `pve2.internal.arniekaren.ca` → `10.200.1.5` (shop; OS + network + root access staged, BIOS VT-d enabled, not yet racked on-site).
-  - `pbs.internal.arniekaren.ca` → `10.200.1.3` (old node — wiped, OS + network + root access staged, not yet racked on-site, Plan C.3).
-  - `vpn.arnie-karen` → Tailscale address unknown (VM currently offline).
+  - `pve2.internal.arniekaren.ca` → `10.200.1.5` (shop; racked and online, BIOS VT-d enabled).
+  - `pbs.internal.arniekaren.ca` → `10.200.1.3` (old node — wiped, reinstalled as PBS, racked and online, Plan C.3).
+  - `vpn.arnie-karen` → Tailscale `100.103.27.144` (`vpn-arnie-karen.tailfacdb.ts.net`); `10.200.1.8` on the site LAN. Online (verified 2026-10-01).
 - Domain `arniekaren.ca` not yet registered — internal names only for now.
-- Ansible reaches pve1/pve2 via Tailscale subnet routing through `vpn.arnie-karen`. **Blocked until `vpn.arnie-karen` is back online.**
+- Ansible reaches `10.200.1.x` hosts by using `vpn.arnie-karen` as an SSH **jump host** over Tailscale. No subnet route — the `10.200.1.0/24` LAN is deliberately not exposed to the tailnet.
 - Modeled on `inventories/client_welca` (no ACME, `local-zfs` storage, daily backups, ntfy notifications).
 - UPS is an EcoFlow → `proxmox_nut_configure: false` across the inventory.
 - Frigate hwaccel: Intel iGPU on pve2 → `preset-vaapi` + `/dev/dri` passthrough.
@@ -38,8 +38,8 @@
   delete `inventories/home/host_vars/vpn.arnie-karen.yaml`.
 - Remove `secret_become_pass_arnie` from `home`'s vault and `.vault.yaml.example`.
 - Run `ansible-inventory --list`, `--syntax-check`, and `--check` against the new inventory.
-- Confirm `ansible -m ping vpn.arnie-karen` works once VM is back online.
-- Approve the `10.200.1.0/24` subnet route in the Tailscale admin console. **Blocked — vpn.arnie-karen currently offline.**
+- Confirm `ansible -m ping vpn.arnie-karen` works.
+- Set the SSH jump host for `proxmox_nodes` / `proxmox_pbs` (see Manual prerequisites).
 
 ### Off-site — Plan C scaffolding
 - Create `host_vars/<frigate>.yaml` with the 3 existing cameras pre-populated.
@@ -50,9 +50,8 @@
   commented-out blocks.
 
 ### On-site — remaining
-pve2 and the PBS box are both staged (OS, network, root SSH) and pve2's BIOS VT-d
-is enabled — see Shared facts. Left to do:
-- Rack pve2 and the PBS box in the shop and cable network.
+pve2 and the PBS box are racked and online, and pve2's BIOS VT-d is enabled —
+see Shared facts. Left to do:
 - pve2 iGPU passthrough (once Proxmox is up, remotely): `intel_iommu=on iommu=pt` in GRUB, blacklist `i915`, bind iGPU to `vfio-pci`.
 - If recordings strategy is Option A: physically install recording drives in pve2.
 - Install the 4 new cameras (when they arrive / on a later visit).
@@ -138,12 +137,13 @@ Modeled on `inventories/client_welca/host_vars/pve.internal.welca.ca.yaml`:
 Move `inventories/home/host_vars/vpn.arnie-karen.yaml` to
 `inventories/client_parents/host_vars/vpn.arnie-karen.yaml` and simplify to:
 ```yaml
-ansible_host: <tailscale-ip>   # confirm once VM is back online; was 10.50.50.3
+ansible_host: 100.103.27.144   # Tailscale IP; was 10.50.50.3
 ```
 `ansible_user: arnie` and `ansible_become_password` come from `group_vars/all/main.yaml`.
 
 **Tailscale stays manual.** Home's host_vars sets no `tailscale_setup` flag — the
-subnet-router config has always been hand-rolled. Migrating the VM whole preserves
+Tailscale config has always been hand-rolled. It is used as an SSH jump host only;
+do not advertise `10.200.1.0/24`. Migrating the VM whole preserves
 Tailscale state.
 
 ### `proxmox_vms/hosts.yaml` (skeleton in Plan B)
@@ -188,15 +188,15 @@ Remove `secret_become_pass_arnie` from both files.
 
 ## Manual prerequisites (before Ansible runs against pve1/pve2)
 
-1. **BLOCKER — Tailscale subnet route.** Confirm `vpn.arnie-karen` advertises
-   `10.200.1.0/24` and the route is approved in the admin console. Without this,
-   Ansible can't reach `10.200.1.x`.
-   ```bash
-   sudo tailscale up --advertise-routes=10.200.1.0/24 --advertise-exit-node=false …
+1. **SSH jump host.** Off-site, `10.200.1.x` is reachable only through
+   `vpn.arnie-karen` (Tailscale `100.103.27.144`) — no subnet route, by design.
+   Set in `group_vars/proxmox_nodes.yaml` (and the PBS group):
+   ```yaml
+   ansible_ssh_common_args: "-o ProxyJump=arnie@100.103.27.144"
    ```
-   Then approve at <https://login.tailscale.com/admin/machines>.
-2. pve2 (shop): staged (OS, network on `10.200.1.5/24`, root SSH, `local-zfs`
-   single disk, BIOS VT-d) — just needs racking and cabling on-site.
+   Requires key-based SSH to the jump host. Manually: `ssh -J arnie@100.103.27.144 root@10.200.1.4`.
+2. pve2 (shop): racked and online (network on `10.200.1.5/24`, root SSH, `local-zfs`
+   single disk, BIOS VT-d).
 3. pve2 iGPU passthrough, remaining (once Proxmox is up): `intel_iommu=on iommu=pt`
    in GRUB, blacklist `i915`, bind iGPU to `vfio-pci`. Confirm with
    `lspci -nnk | grep vfio-pci`.
@@ -236,9 +236,7 @@ ansible-playbook playbooks/hosts_configure.yaml --check
 
 ## Open items
 
-- Confirm `vpn.arnie-karen` Tailscale IP once VM is back online.
 - Root cause of `vpn.arnie-karen` outage unknown — suspect bad network cable/plug at the house. Investigate on-site.
-- pve2 (shop): staged (OS, network, root access), physical rack-in pending.
 
 ---
 
@@ -397,10 +395,9 @@ Each new camera as it's installed:
 ### Manual steps
 
 Old node already powered off/decommissioned, wiped, and reinstalled as PBS (single
-disk, no mirror) with networking on `10.200.1.3` and root SSH staged — see Shared
-facts. Left to do on-site:
-1. Rack the PBS box.
-2. Configure datastore (layout still open — see Open Items).
+disk, no mirror) with networking on `10.200.1.3` and root SSH — racked and online,
+see Shared facts. Left to do:
+1. Configure datastore (layout still open — see Open Items).
 
 ### Files to add / modify
 
