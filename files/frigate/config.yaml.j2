@@ -1,77 +1,58 @@
 ---
-# Frigate NVR configuration for client_welca
+# Frigate NVR configuration — managed by Ansible, do not edit on the host.
+# Per-host settings live in host_vars/<host>/frigate.yaml.
 # https://docs.frigate.video/configuration/
+#
+# Variables:
+#   frigate_cameras (required): list of cameras
+#     - name:   camera name in Frigate
+#       ip:     camera IP address
+#       stream: RTSP path (default: stream1)
+#       user:   RTSP username (default: admin); password is secret_camera_password
+#       detect: enable object detection (default: true when frigate_detectors is set)
+#   frigate_detectors: detectors mapping passed through as-is, e.g.
+#     { ov: { type: openvino, device: GPU } }. Omit to disable detection.
+#   frigate_record_retain_days (default 14), frigate_record_retain_mode (default all),
+#   frigate_event_retain_days (default 30), frigate_snapshot_retain_days (default 14)
 
 mqtt:
   enabled: true
-  host: 127.0.0.1
-  port: 1883
+  host: {{ frigate_mqtt_host | default('127.0.0.1') }}
+  port: {{ frigate_mqtt_port | default(1883) }}
 
-# No detector defined — CPU detection disabled until a GPU/coral is added.
-# Cameras record continuously but object detection is off.
+{% if frigate_detectors is defined %}
+detectors:
+  {{ frigate_detectors | to_nice_yaml(indent=2) | indent(2) | trim }}
+{% else %}
+# No detector defined — object detection is off; cameras record only.
+{% endif %}
 
 cameras:
-  camera_102:
+{% for camera in frigate_cameras %}
+{%   set detect = camera.detect | default(frigate_detectors is defined) %}
+  {{ camera.name }}:
     ffmpeg:
       inputs:
-        - path: rtsp://admin:{{ secret_camera_password }}@192.168.10.102/stream1
+        - path: rtsp://{{ camera.user | default('admin') }}:{{ secret_camera_password }}@{{ camera.ip }}/{{ camera.stream | default('stream1') }}
           roles:
             - record
+{%   if detect %}
+            - detect
+{%   endif %}
     detect:
-      enabled: false
-  camera_103:
-    ffmpeg:
-      inputs:
-        - path: rtsp://admin:{{ secret_camera_password }}@192.168.10.103/stream1
-          roles:
-            - record
-    detect:
-      enabled: false
-  camera_105:
-    ffmpeg:
-      inputs:
-        - path: rtsp://admin:{{ secret_camera_password }}@192.168.10.105/stream1
-          roles:
-            - record
-    detect:
-      enabled: false
-  camera_106:
-    ffmpeg:
-      inputs:
-        - path: rtsp://admin:{{ secret_camera_password }}@192.168.10.106/stream1
-          roles:
-            - record
-    detect:
-      enabled: false
-  camera_107:
-    ffmpeg:
-      inputs:
-        - path: rtsp://admin:{{ secret_camera_password }}@192.168.10.107/stream1
-          roles:
-            - record
-    detect:
-      enabled: false
-  camera_110:
-    ffmpeg:
-      inputs:
-        - path: rtsp://admin:{{ secret_camera_password }}@192.168.10.110/stream1
-          roles:
-            - record
-    detect:
-      enabled: false
+      enabled: {{ detect | lower }}
+{% endfor %}
 
 record:
   enabled: true
   retain:
-    days: 14
-    mode: all  # retain all footage (not just motion)
+    days: {{ frigate_record_retain_days | default(14) }}
+    mode: {{ frigate_record_retain_mode | default('all') }}
   events:
     retain:
-      default: 30  # keep event clips for 30 days
+      default: {{ frigate_event_retain_days | default(30) }}
 
 snapshots:
   enabled: true
   retain:
-    default: 14
-
-# objects tracking re-enable when detector is added
+    default: {{ frigate_snapshot_retain_days | default(14) }}
