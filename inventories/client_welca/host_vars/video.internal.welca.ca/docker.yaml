@@ -19,7 +19,7 @@ docker_configuration_files:
   - name: frigate_config.yaml
     src: "{{ inventory_dir }}/../../files/frigate/config.yaml.j2"
     dest: /mnt/zfs/video/config/frigate/config.yaml
-    mode: '0664'
+    mode: '0600'  # contains the camera RTSP password
     container_name: frigate
   - name: mosquitto.conf
     src: "{{ inventory_dir }}/../../files/frigate/mosquitto.conf"
