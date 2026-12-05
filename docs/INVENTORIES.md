@@ -242,7 +242,7 @@ Each inventory should have an encrypted `inventories/<inventory>/group_vars/all/
 - Service-specific secrets
 
 **Important:** 
-- Never commit unencrypted `vault.yaml` files (Git pre-commit hook prevents this)
+- Never commit unencrypted `vault.yaml` files (Git pre-commit and pre-push hooks prevent this)
 - Store `vault_pass_<inventory>.txt` securely outside of Git
 - Add vault password files to `.gitignore` (already configured)
 

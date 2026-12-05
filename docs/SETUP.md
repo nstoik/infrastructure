@@ -43,7 +43,7 @@ ansible-galaxy install -r requirements.yaml
 
 ### 2. Configure Vault Access
 
-There is a pre-commit hook to ensure that vault files are not accidentally committed unencrypted.
+`scripts/git-init.sh` installs git hooks that stop vault files from being committed or pushed unencrypted (pre-commit checks staged files; pre-push checks every commit being pushed). Re-run it whenever the script changes.
 
 #### For the home inventory (default):
 ```bash

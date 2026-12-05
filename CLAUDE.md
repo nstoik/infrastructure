@@ -114,7 +114,7 @@ Variables follow role-name prefixes: `docker_*`, `fileserver_*`, `base_*`, `secr
 
 ### Vault security
 
-A pre-commit hook (installed by `./scripts/git-init.sh`) blocks committing unencrypted vault files. Run `./scripts/git-init.sh` once after cloning to install it.
+Git hooks installed by `./scripts/git-init.sh` block unencrypted vault files: a pre-commit hook checks staged vault files, and a pre-push hook checks every commit about to be pushed. Run `./scripts/git-init.sh` once after cloning, and again whenever it changes (installed hooks don't update themselves). The repo is public: a pushed plaintext vault means rotating every secret in it.
 
 ## Key Playbooks
 
