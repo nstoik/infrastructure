@@ -3,7 +3,7 @@ name: monitoring
 
 services:
   apprise:
-    image: ghcr.io/caronc/apprise:1.2.2
+    image: ghcr.io/caronc/apprise:2.0.2
     networks:
       - traefik
     container_name: apprise
@@ -35,7 +35,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/caronc/apprise/releases"
   ntfy:
-    image: binwiederhier/ntfy:v2.15.0
+    image: binwiederhier/ntfy:v2.37.2
     networks:
       - traefik
     container_name: ntfy
@@ -56,9 +56,19 @@ services:
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.ntfy.rule=Host(`ntfy.stechsolutions.ca`)"
+      - "traefik.http.routers.ntfy.service=ntfy"
       - "traefik.http.services.ntfy.loadbalancer.server.port=80"
       - "traefik.http.routers.ntfy.entrypoints=websecure"
       - "traefik.http.routers.ntfy.tls.certresolver=letsencrypt"
+      # Prometheus metrics — accessible only via Tailscale hostname with IP allowlist
+      - "traefik.http.routers.ntfy-metrics.rule=Host(`docker-cloud-01.tailscale.stechsolutions.ca`) && PathPrefix(`/ntfymetrics`)"
+      - "traefik.http.routers.ntfy-metrics.service=ntfy-metrics"
+      - "traefik.http.middlewares.ntfy-replace-path.replacepath.path=/metrics"
+      - "traefik.http.services.ntfy-metrics.loadbalancer.server.port=80"
+      - "traefik.http.routers.ntfy-metrics.entrypoints=websecure"
+      - "traefik.http.routers.ntfy-metrics.tls.certresolver=letsencrypt"
+      - "traefik.http.middlewares.ntfy-metrics-IPAllowList.IPAllowList.sourcerange={{ traefik_private_cidrs }}"
+      - "traefik.http.routers.ntfy-metrics.middlewares=ntfy-metrics-IPAllowList,ntfy-replace-path"
       - "homepage.group=Alerts and Reporting"
       - "homepage.name=Ntfy"
       - "homepage.description=Ntfy Messaging"
@@ -68,7 +78,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/binwiederhier/ntfy/releases"
   postgres_hc_db:
-    image: postgres:18.1
+    image: postgres:18.6
     user: 1000:1000
     networks:
       - hc_postgres
@@ -94,7 +104,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+(\\.\\d+)?$"
       - "wud.link.template=https://www.postgresql.org/docs/release/"
   healthchecks:
-    image: healthchecks/healthchecks:v3.11.2
+    image: healthchecks/healthchecks:v5.0.3
     networks:
       - traefik
       - hc_postgres
@@ -119,7 +129,7 @@ services:
         - SITE_LOGO_URL={{ hc_site_logo_url }}
         - SITE_ROOT={{ hc_site_root }}
         # Reduce the number of worker processes to 1
-        - UWSGI_PROCESSES=1
+        - GUNICORN_WORKERS=1
     depends_on:
         - postgres_hc_db
     restart: unless-stopped
@@ -142,10 +152,10 @@ services:
       - "homepage.widgets[1].type=healthchecks"
       - "homepage.widgets[1].url=https://hc.stechsolutions.ca"
       - "homepage.widgets[1].key={{ secret_hc_projects['Proxmox Backups'].api_key }}"
-      - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
+      - "wud.tag.include=^v?\\d+\\.\\d+(\\.\\d+)?$"
       - "wud.link.template=https://github.com/healthchecks/healthchecks/releases"
   uptime-kuma:
-    image: louislam/uptime-kuma:2.0.2
+    image: louislam/uptime-kuma:2.5.9
     networks:
       - traefik
     container_name: uptime-kuma
@@ -173,7 +183,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/louislam/uptime-kuma/releases"
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    image: ghcr.io/google/cadvisor:v0.60.6
     pid: host
     networks:
       - traefik
@@ -202,7 +212,7 @@ services:
       - "traefik.http.routers.cadvisor.entrypoints=websecure"
       - "traefik.http.routers.cadvisor.tls.certresolver=letsencrypt"
       # Whitelist IPs for Tailscale, Docker, and local network
-      - "traefik.http.middlewares.cadvisor-IPAllowList.IPAllowList.sourcerange=100.64.0.0/10,10.0.0.0/8,172.16.0.0/12"
+      - "traefik.http.middlewares.cadvisor-IPAllowList.IPAllowList.sourcerange={{ traefik_private_cidrs }}"
       - "traefik.http.routers.cadvisor.middlewares=cadvisor-IPAllowList,cadvisor-replace-path"
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/google/cadvisor/releases"

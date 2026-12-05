@@ -89,12 +89,17 @@ secret_pve_homepage_token: change_me
 secret_pbs_homepage_user_password: change_me
 # token available through the Proxmox PBS GUI
 secret_pbs_homepage_token: change_me
+secret_pbs_prometheus_user_password: change_me
+# token available through the Proxmox PBS GUI
+secret_pbs_prometheus_token: change_me
 
 # Grafana secrets
 secret_grafana_password: change_me
 
-# WUD Docker Hub secrets
+# WUD secrets
 secret_docker_hub_wud_access_token: get_from_docker_hub
+secret_wud_admin_password: change_me  # no colons (WUD basic auth limitation)
+secret_wud_session_secret: generate_with_openssl_rand_hex_32  # at least 32 characters
 
 # Nut secrets
 secret_nut_admin_password: change_me
@@ -124,6 +129,21 @@ secret_default_wifi_password: change_me
 secret_qbittorrentvpn_webui_password: change_me
 secret_qbittorrentvpn_wg_private_key: change_me
 secret_qbittorrentvpn_wg_public_key: change_me
+
+# Open WebUI secrets
+secret_openwebui_secret_key: generate with 'openssl rand -hex 32'
+secret_openwebui_homepage_key: get from Open WebUI Settings > Account > API Keys after first deploy
+
+# SearXNG secrets
+secret_searxng_secret_key: generate with 'openssl rand -hex 32'
+
+# Tududi secrets
+secret_tududi_user_password: change_me
+secret_tududi_session_secret: generate with 'openssl rand -hex 32'
+secret_tududi_db_password: generate with 'openssl rand -hex 32'
+
+# Homebox secrets
+secret_homebox_api_key_pepper: generate with 'openssl rand -base64 48'
 
 # *arr secrets
 secret_prowlarr_api_key: change_me

@@ -1,6 +1,25 @@
 ---
 # Host variables for docker-cloud-01 host.
 
+# Toggles the Plex Direct Connect Relay (temporary CGNAT workaround).
+# See docs/services/cloud_hosts.md#plex-direct-connect-relay-temporary-cgnat-workaround
+# Single flag: gates the Traefik :32400 entryPoint, the plex.yaml dynamic
+# router config, and the compose port publish below.
+plex_relay_enabled: false
+
+docker_logrotate_configs:
+  - name: traefik
+    paths:
+      - "/home/{{ default_user }}/docker_mounts/proxy/traefik/access.log"
+    rotation_period: daily
+    rotate_count: 14
+    size: "100M"
+    compress: true
+    delay_compress: true
+    missing_ok: true
+    not_if_empty: true
+    copy_truncate: true
+
 # docker container paths. All found files will be processed and copied to the docker host
 docker_configuration_paths:
   - name: homepage_media
@@ -13,13 +32,18 @@ docker_configuration_paths:
 docker_configuration_files:
   # traefik configuration file
   - name: traefik.yaml
-    src: "{{ inventory_dir }}/../../files/traefik/traefik-prod.yaml"
+    src: "{{ inventory_dir }}/../../files/traefik/traefik-prod.yaml.j2"
     dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/traefik.yaml
     mode: '0664'
     container_name: traefik
   - name: media_homepage.yaml
     src: "{{ inventory_dir }}/../../files/traefik/dynamic/media_homepage.yaml"
     dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/dynamic/media_homepage.yaml
+    mode: '0664'
+    container_name: traefik
+  - name: plex.yaml
+    src: "{{ inventory_dir }}/../../files/traefik/dynamic/plex.yaml.j2"
+    dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/dynamic/plex.yaml
     mode: '0664'
     container_name: traefik
   # ntfy configuration file

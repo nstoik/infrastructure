@@ -2,7 +2,8 @@
 # tasks file for base
 #
 # inputs:
-#   - base_additional_packages: list of additional packages to install
+#   - base_group_additional_packages: list of group-level additional packages to install
+#   - base_host_additional_packages: list of host-level additional packages to install
 #   - base_additional_services: list of additional services to enable and start
 #   - base_reboot_host_if_required: boolean to reboot the host if required
 #   - base_apt_upgrade_packages: if or how to upgrade apt packages
@@ -14,6 +15,8 @@
 #   - base_netplan: dictionary of netplan configuration
 #   - base_node_exporter_zfs_collector: boolean to enable ZFS collector for node_exporter
 #   - base_node_exporter_textfile_dir: path for textfile collector (default: /var/lib/prometheus/node-exporter)
+#   - base_alloy_setup: boolean to install and configure Grafana Alloy log shipping agent
+#   - base_alloy_log_sources: list of log sources for Alloy to ship to Loki
 
 
 # Update and upgrade apt packages
@@ -32,12 +35,20 @@
 - name: Install base packages
   ansible.builtin.apt:
     # append the list of packages to install with optional additional packages
-    name: "{{ base_packages + (base_additional_packages | default([])) }}"
+    name: "{{ base_packages + (base_group_additional_packages | default([])) + (base_host_additional_packages | default([])) }}"
     state: present
   become: true
   tags:
     - base
     - base.apt
+
+# Install GitHub-released binaries
+- name: Install GitHub-released binaries
+  ansible.builtin.include_tasks: setup_github_binaries.yaml
+  when: ansible_facts['os_family'] == "Debian"
+  tags:
+    - base
+    - base.binaries
 
 # set the timezone
 - name: Set the timezone
@@ -76,7 +87,7 @@
     - base
 
 # setup each user when the flag is set
-- name: Setup user {{ base_user.name }}
+- name: Setup users
   ansible.builtin.include_tasks: setup_user.yaml
   loop: "{{ base_users }}"
   loop_control:
@@ -115,6 +126,30 @@
   tags:
     - base
     - base.node_exporter
+
+# Install and configure Grafana Alloy when the flag is set
+- name: Configure Grafana Alloy
+  ansible.builtin.include_tasks: setup_alloy.yaml
+  when: base_alloy_setup is true
+  tags:
+    - base
+    - base.alloy
+
+# Set up swap file when the flag is set
+- name: Set up swap file
+  ansible.builtin.include_tasks: setup_swap_file.yaml
+  when: base_swap_file_setup is true
+  tags:
+    - base
+    - base.swap
+
+# Set up zram compressed swap when the flag is set
+- name: Set up zram compressed swap
+  ansible.builtin.include_tasks: setup_zram.yaml
+  when: base_zram_setup is true
+  tags:
+    - base
+    - base.zram
 
 # set specified systemd services to the specified state and status
 - name: Set specified systemd services to the specified state and status

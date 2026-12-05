@@ -17,7 +17,7 @@ base_users:
       install: true
 
 # The proxmox nodes need sudo to be installed
-base_additional_packages:
+base_group_additional_packages:
   - "sudo"
   - "lshw"
   - "prometheus-node-exporter"
@@ -68,6 +68,15 @@ proxmox_pbs_users:
       - path: "/"
         role: "Audit"
         auth_id: "homepage@pbs"
+  - userid: "prometheus@pbs"
+    comment: "Proxmox Backup Server prometheus user"
+    email: "noemail@noemail.com"
+    password: "{{ secret_pbs_prometheus_user_password }}"
+    state: "present"
+    permissions:
+      - path: "/"
+        role: "Audit"
+        auth_id: "prometheus@pbs"
   - userid: "backup@pbs"
     comment: "Proxmox Backup Server backup user"
     email: "{{ default_user_email }}"

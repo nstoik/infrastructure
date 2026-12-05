@@ -7,12 +7,18 @@
 # Enable ZFS collector for prometheus-node-exporter
 base_node_exporter_zfs_collector: true
 
+base_host_additional_packages:
+  - unrar
+  - ffmpeg
+
 fileserver_setup: true
 fileserver_setup_mergerfs: false
 fileserver_setup_snapraid: false
 fileserver_setup_nfs_server: true
 fileserver_setup_zfs: true
 fileserver_setup_zfs_metrics: true
+base_zram_setup: true
+base_zram_size_percent: 25
 
 sanoid_setup: true
 sanoid_healthcheck_script_path: /home/{{ default_user }}/sanoid_healthcheck.sh
@@ -104,7 +110,7 @@ fileserver_zfs_pools:
         recordsize: 1M
       - name: storage2/tv
         mount_point: /mnt/zfs/storage2/tv
-        quota: 30T
+        quota: 35T
         canmount: "on"
         encryption: false
         recordsize: 1M

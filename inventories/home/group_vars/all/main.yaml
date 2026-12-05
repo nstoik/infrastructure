@@ -39,6 +39,21 @@ ntfy_alertmanager_base_url: "https://{{ ntfy_alertmanager_domain }}"
 grafana_domain: "grafana.home.stechsolutions.ca"
 grafana_base_url: "https://{{ grafana_domain }}"
 
+# loki variables
+loki_domain: "loki.home.stechsolutions.ca"
+loki_push_url: "https://{{ loki_domain }}/loki/api/v1/push"
+
+# scrutiny variables
+# Shared by the scrutiny web container (docker-02) and the collector binary on
+# PVE/PBS hosts (scrutiny role); they must match, since the web server can
+# reject collectors from an older version.
+scrutiny_version: "v0.10.0"
+
+# traefik variables
+# Source ranges for IPAllowList middlewares on private-only routes
+# (Tailscale CGNAT + RFC1918)
+traefik_private_cidrs: "100.64.0.0/10,10.0.0.0/8,172.16.0.0/12"
+
 # geerlingguy.security role variables
 # https://galaxy.ansible.com/geerlingguy/security
 security_ssh_port: 22

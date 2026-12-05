@@ -5,7 +5,7 @@
 Before running any playbook, ensure your shell environment is set up:
 
 ```bash
-source setenv.sh
+source scripts/setenv.sh
 source scripts/select-inventory.sh home  # or your chosen inventory
 ```
 
@@ -49,6 +49,21 @@ Update dotfiles on all hosts:
 ```bash
 ansible-playbook playbooks/dotfiles_update.yaml
 ```
+
+### Workstations
+Configure workstations (desktops, laptops, WSL). Must be run one host at a time:
+
+```bash
+source scripts/select-inventory.sh workstations
+ansible-playbook playbooks/workstations.yaml --limit=$(hostname)
+```
+
+Run only pipx package installation:
+```bash
+ansible-playbook playbooks/workstations.yaml --limit=$(hostname) --tags=workstation.pipx
+```
+
+Pipx packages are defined in `inventories/workstations/group_vars/all/main.yaml` under `workstation_pipx_packages`.
 
 ### Service-Specific Playbooks
 Configure services managed through dedicated playbooks:
@@ -183,8 +198,8 @@ ansible-inventory --host <hostname>
 
 ```bash
 # Setup environment
-chmod +x setenv.sh git-init.sh scripts/select-inventory.sh
-source setenv.sh
+chmod +x scripts/setenv.sh scripts/git-init.sh scripts/select-inventory.sh
+source scripts/setenv.sh
 source scripts/select-inventory.sh home
 
 # Install collections

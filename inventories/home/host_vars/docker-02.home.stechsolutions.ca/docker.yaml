@@ -10,14 +10,30 @@ vehicle_db_user: vehicle_user
 vehicle_db_password: vehicle_password
 vehicle_connection_string: "Host=postgres_vehicle_db:5432;Database={{ vehicle_db_name }};Username={{ vehicle_db_user }};Password={{ vehicle_db_password }}"
 
+# tududi setup (PostgreSQL since tududi 2.0)
+tududi_db_name: tududi
+tududi_db_user: tududi_user
+
 # wud configuration
 wud_registry_hub_public_login: nstoik
 wud_registry_hub_public_password: "{{ secret_docker_hub_wud_access_token }}"
 wud_trigger_ntfy_sh_url: https://ntfy.stechsolutions.ca
 wud_trigger_ntfy_sh_topic: wud
 wud_trigger_ntfy_sh_priority: 2
-wud_trigger_ntfy_sh_auth_user: "{{ default_user }}"
-wud_trigger_ntfy_sh_auth_password: "{{ secret_ntfy_password }}"
+wud_trigger_ntfy_sh_auth_token: "{{ secret_ntfy_tokens.WUD }}"
+
+docker_logrotate_configs:
+  - name: traefik
+    paths:
+      - "/home/{{ default_user }}/docker_mounts/proxy/traefik/access.log"
+    rotation_period: daily
+    rotate_count: 14
+    size: "100M"
+    compress: true
+    delay_compress: true
+    missing_ok: true
+    not_if_empty: true
+    copy_truncate: true
 
 # docker container paths. All found files will be processed and copied to the docker host
 docker_configuration_paths:
@@ -31,6 +47,8 @@ docker_configuration_paths:
     dest: /home/{{ default_user }}/docker_mounts/monitoring/prometheus
     mode: '0664'
     container_name: prometheus
+    # prometheus runs with --config.auto-reload and picks up config/rule changes itself
+    restart: false
   - name: grafana
     src: /home/nelson/GitHub/infrastructure/files/grafana
     dest: /home/{{ default_user }}/docker_mounts/monitoring/grafana
@@ -46,7 +64,7 @@ docker_configuration_paths:
 docker_configuration_files:
   # traefik configuration file
   - name: traefik.yaml
-    src: "{{ inventory_dir }}/../../files/traefik/traefik-prod.yaml"
+    src: "{{ inventory_dir }}/../../files/traefik/traefik-prod.yaml.j2"
     dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/traefik.yaml
     mode: '0664'
     container_name: traefik
@@ -55,6 +73,12 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/dynamic/unifi.yaml
     mode: '0664'
     container_name: traefik
+  # loki configuration file
+  - name: loki-config.yaml
+    src: "{{ inventory_dir }}/../../files/loki/loki-config.yaml"
+    dest: /home/{{ default_user }}/docker_mounts/monitoring/loki/config/loki-config.yaml
+    mode: '0664'
+    container_name: loki
   # prometheus configuration files
   - name: prometheus_alertmanager_config.yaml
     src: "{{ inventory_dir }}/../../files/alertmanager/alertmanager.yaml.j2"
@@ -66,6 +90,12 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/monitoring/ntfy-alertmanager/config
     mode: '0664'
     container_name: ntfy-alertmanager
+  # searxng configuration files
+  - name: searxng_settings.yml
+    src: "{{ inventory_dir }}/../../files/searxng/settings.yml.j2"
+    dest: /home/{{ default_user }}/docker_mounts/ai/searxng/settings.yml
+    mode: '0664'
+    container_name: searxng
   # scrutiny configuration files
   - name: scrutiny_config.yaml
     src: "{{ inventory_dir }}/../../files/scrutiny/scrutiny.yaml.j2"
@@ -98,6 +128,20 @@ docker_mounts_subfolders:
     dest: /home/{{ default_user }}/docker_mounts/monitoring/grafana/data
     mode: '0775'
     container_name: grafana
+  # loki docker mounts
+  - name: monitoring_loki
+    dest: /home/{{ default_user }}/docker_mounts/monitoring/loki
+    mode: '0775'
+    container_name: loki
+  - name: monitoring_loki_config
+    dest: /home/{{ default_user }}/docker_mounts/monitoring/loki/config
+    mode: '0755'
+    container_name: loki
+  # wud docker mounts
+  - name: monitoring_wud
+    dest: /home/{{ default_user }}/docker_mounts/monitoring/wud
+    mode: '0775'
+    container_name: wud
   # filestash docker mounts
   - name: files_filestash
     dest: /home/{{ default_user }}/docker_mounts/files/filestash
@@ -108,27 +152,52 @@ docker_mounts_subfolders:
     dest: /home/{{ default_user }}/docker_mounts/monitoring/scrutiny
     mode: '0775'
     container_name: scrutiny
-  # stirling-pdf docker mounts
-  - name: files_stirling_pdf_tessdata
-    dest: /home/{{ default_user }}/docker_mounts/files/stirling-pdf/tessdata
+  # open-webui docker mounts
+  - name: ai_open_webui
+    dest: /home/{{ default_user }}/docker_mounts/ai/open-webui
     mode: '0775'
-    container_name: stirling-pdf
+    container_name: open-webui
+  # searxng docker mounts
+  - name: ai_searxng
+    dest: /home/{{ default_user }}/docker_mounts/ai/searxng
+    container_managed: true
+    container_name: searxng
+  # stirling-pdf docker mounts
+  # the container chowns and chmods these dirs on start
   - name: files_stirling_pdf_configs
     dest: /home/{{ default_user }}/docker_mounts/files/stirling-pdf/configs
-    mode: '0775'
+    container_managed: true
     container_name: stirling-pdf
   - name: files_stirling_pdf_logs
     dest: /home/{{ default_user }}/docker_mounts/files/stirling-pdf/logs
-    mode: '0775'
+    container_managed: true
     container_name: stirling-pdf
   - name: files_stirling_pdf_customfiles
     dest: /home/{{ default_user }}/docker_mounts/files/stirling-pdf/customFiles
-    mode: '0775'
+    container_managed: true
     container_name: stirling-pdf
   - name: files_stirling_pdf_pipeline
     dest: /home/{{ default_user }}/docker_mounts/files/stirling-pdf/pipeline
-    mode: '0775'
+    container_managed: true
     container_name: stirling-pdf
+  # tududi docker mounts
+  - name: files_tududi_postgres
+    dest: /home/{{ default_user }}/docker_mounts/files/tududi/postgres
+    mode: '0775'
+    container_name: postgres_tududi_db
+  - name: files_tududi_uploads
+    dest: /home/{{ default_user }}/docker_mounts/files/tududi/uploads
+    container_managed: true
+    container_name: tududi
+  - name: files_tududi_backups
+    dest: /home/{{ default_user }}/docker_mounts/files/tududi/backups
+    container_managed: true
+    container_name: tududi
+  # homebox docker mounts
+  - name: files_homebox_data
+    dest: /home/{{ default_user }}/docker_mounts/files/homebox/data
+    mode: '0775'
+    container_name: homebox
 
 docker_compose_subpath: "{{ inventory_dir }}/host_vars/docker-02.home.stechsolutions.ca/docker_compose"
 
@@ -181,4 +250,22 @@ docker_compose_files:
     state: present
     src: "{{ docker_compose_subpath }}/tools.yaml.j2"
     dest: /home/{{ default_user }}/docker_compose/tools-docker-compose.yaml
+    mode: '0664'
+  - name: ai-docker-compose.yaml
+    compose_name: ai
+    state: present
+    src: "{{ docker_compose_subpath }}/ai.yaml.j2"
+    dest: /home/{{ default_user }}/docker_compose/ai-docker-compose.yaml
+    mode: '0664'
+  - name: tududi-docker-compose.yaml
+    compose_name: tududi
+    state: present
+    src: "{{ docker_compose_subpath }}/tududi.yaml.j2"
+    dest: /home/{{ default_user }}/docker_compose/tududi-docker-compose.yaml
+    mode: '0664'
+  - name: homebox-docker-compose.yaml
+    compose_name: homebox
+    state: present
+    src: "{{ docker_compose_subpath }}/homebox.yaml.j2"
+    dest: /home/{{ default_user }}/docker_compose/homebox-docker-compose.yaml
     mode: '0664'

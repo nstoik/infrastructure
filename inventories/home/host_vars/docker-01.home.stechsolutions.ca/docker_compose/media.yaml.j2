@@ -3,9 +3,19 @@ name: media
 
 services:
   plex:
-    image: plexinc/pms-docker:1.43.0.10492-121068a07
+    image: plexinc/pms-docker:1.43.5.11079-b3b13e506
     container_name: plex
     gpus: all
+    # Pass the NVIDIA device nodes explicitly. Without this, a host
+    # `systemctl daemon-reload` (eg. from unattended-upgrades) drops the
+    # container's GPU access and transcodes fail with CUDA_ERROR_NO_DEVICE /
+    # "Failed to initialize NVML: Unknown Error" until the container restarts.
+    devices:
+      - /dev/nvidia0:/dev/nvidia0
+      - /dev/nvidiactl:/dev/nvidiactl
+      - /dev/nvidia-modeset:/dev/nvidia-modeset
+      - /dev/nvidia-uvm:/dev/nvidia-uvm
+      - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
     environment:
       - TZ=America/Edmonton
       - PLEX_UID=1000
@@ -37,7 +47,7 @@ services:
       - "wud.tag.include=^\\d+\\.\\d+\\.\\d+\\.\\d+-[a-f0-9]+$"
       - "wud.link.template=https://hub.docker.com/r/plexinc/pms-docker/tags"
   tautulli:
-    image: ghcr.io/tautulli/tautulli:v2.16.0
+    image: ghcr.io/tautulli/tautulli:v2.18.2
     networks:
       - arr_network
       - traefik
@@ -71,7 +81,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/Tautulli/Tautulli/releases"
   wrapperr:
-    image: ghcr.io/aunefyren/wrapperr:v3.2.10
+    image: ghcr.io/aunefyren/wrapperr:v3.3.1
     networks:
       - traefik
     container_name: wrapperr
@@ -98,7 +108,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/aunefyren/wrapperr/releases"
   ombi:
-    image: linuxserver/ombi:4.53.4
+    image: linuxserver/ombi:4.53.10
     networks:
       - traefik
     container_name: ombi
