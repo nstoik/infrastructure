@@ -12,13 +12,13 @@
 #       detect: enable object detection (default: true when frigate_detectors is set)
 #   frigate_detectors: detectors mapping passed through as-is, e.g.
 #     { ov: { type: openvino, device: GPU } }. Omit to disable detection.
-#   frigate_record_retain_days (default 14), frigate_record_retain_mode (default all),
-#   frigate_event_retain_days (default 30), frigate_snapshot_retain_days (default 14)
+#   frigate_record_retain_days (default 14), frigate_event_retain_days (default 30),
+#   frigate_snapshot_retain_days (default 14)
 
 mqtt:
   enabled: true
-  host: {{ frigate_mqtt_host | default('127.0.0.1') }}
-  port: {{ frigate_mqtt_port | default(1883) }}
+  host: 127.0.0.1  # mosquitto.conf listens here
+  port: 1883
 
 {% if frigate_detectors is defined %}
 detectors:
@@ -47,7 +47,7 @@ record:
   enabled: true
   retain:
     days: {{ frigate_record_retain_days | default(14) }}
-    mode: {{ frigate_record_retain_mode | default('all') }}
+    mode: all  # retain all footage, not just motion
   events:
     retain:
       default: {{ frigate_event_retain_days | default(30) }}

@@ -11,11 +11,14 @@ if [ ! -d .git/ ]; then
     exit 1
 fi
 
-cat <<'EOT' > .git/hooks/pre-commit
+# git pathspec matching every inventory's vault file (written into both hooks)
+VAULT_PATHSPEC=':(glob)inventories/*/group_vars/all/vault.yaml'
+
+cat <<'EOT' | sed "s|@VAULT_PATHSPEC@|$VAULT_PATHSPEC|" > .git/hooks/pre-commit
 #!/bin/sh
 # Ensure any vault files are encrypted before allowing a commit.
 # Only checks vault files that are staged for this commit.
-for file in $(git diff --cached --name-only --diff-filter=d | grep -E '^inventories/[^/]+/group_vars/all/vault\.yaml$'); do
+for file in $(git diff --cached --name-only --diff-filter=d -- '@VAULT_PATHSPEC@'); do
     if git show :"$file" | grep -q '^\$ANSIBLE_VAULT;'; then
         echo "Vault Encrypted. Safe to commit."
     else
@@ -25,27 +28,26 @@ for file in $(git diff --cached --name-only --diff-filter=d | grep -E '^inventor
 done
 EOT
 
-cat <<'EOT' > .git/hooks/pre-push
+cat <<'EOT' | sed "s|@VAULT_PATHSPEC@|$VAULT_PATHSPEC|" > .git/hooks/pre-push
 #!/bin/sh
 # Block a push if any commit being pushed contains an unencrypted vault file.
 # stdin lines: <local ref> <local sha> <remote ref> <remote sha>
-zero=$(git hash-object --stdin </dev/null | tr '0-9a-f' '0')
+is_zero() { case $1 in *[!0]*) return 1 ;; esac; }
 status=0
 while read -r local_ref local_sha remote_ref remote_sha; do
-    [ "$local_sha" = "$zero" ] && continue  # deleting a remote branch
-    if [ "$remote_sha" = "$zero" ]; then
+    is_zero "$local_sha" && continue  # deleting a remote branch
+    if is_zero "$remote_sha"; then
         range="$local_sha --not --remotes"  # new branch: commits not on any remote
     else
         range="$remote_sha..$local_sha"
     fi
-    for commit in $(git rev-list $range); do
-        for file in $(git diff-tree -m -r --no-commit-id --name-only --diff-filter=d "$commit" \
-                | grep -E '^inventories/[^/]+/group_vars/all/vault\.yaml$' | sort -u); do
-            if ! git show "$commit:$file" | grep -q '^\$ANSIBLE_VAULT;'; then
-                echo "Push blocked: $file is NOT encrypted in commit $(git rev-parse --short "$commit")." >&2
-                status=1
-            fi
-        done
+    # One git call lists every (commit, vault file) pair in the range
+    for pair in $(git log -m --diff-filter=d --name-only --format='%H:' $range -- '@VAULT_PATHSPEC@' \
+            | awk '/:$/ { c = $0; next } NF { print c $0 }' | sort -u); do
+        if ! git show "$pair" | grep -q '^\$ANSIBLE_VAULT;'; then
+            echo "Push blocked: ${pair#*:} is NOT encrypted in commit $(echo "$pair" | cut -c1-7)." >&2
+            status=1
+        fi
     done
 done
 [ $status -ne 0 ] && echo "Fix the commit(s) (rewrite history so no commit holds the plaintext) before pushing." >&2

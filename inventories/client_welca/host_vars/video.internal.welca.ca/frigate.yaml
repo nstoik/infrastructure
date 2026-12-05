@@ -21,6 +21,3 @@ frigate_cameras:
     ip: 192.168.10.107
   - name: camera_110
     ip: 192.168.10.110
-
-frigate_record_retain_days: 14
-frigate_event_retain_days: 30

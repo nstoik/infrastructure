@@ -7,13 +7,12 @@ docker_extra_users:
   - nelson
 
 docker_mounts_subfolders:
-  - name: frigate_mosquitto_config
-    dest: /home/{{ default_user }}/docker_mounts/frigate/mosquitto/config
-    mode: '0775'
-    container_name: mosquitto
+  # The mosquitto config dir is created by the mosquitto.conf entry below.
+  # The image chowns its data dir to the mosquitto user on start.
   - name: frigate_mosquitto_data
     dest: /home/{{ default_user }}/docker_mounts/frigate/mosquitto/data
     mode: '0775'
+    container_managed: true
     container_name: mosquitto
 
 docker_configuration_files:
@@ -23,7 +22,7 @@ docker_configuration_files:
     mode: '0664'
     container_name: frigate
   - name: mosquitto.conf
-    src: "{{ inventory_dir }}/../../files/frigate/mosquitto.conf.j2"
+    src: "{{ inventory_dir }}/../../files/frigate/mosquitto.conf"
     dest: /home/{{ default_user }}/docker_mounts/frigate/mosquitto/config/mosquitto.conf
     mode: '0664'
     container_name: mosquitto
