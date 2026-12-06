@@ -11,7 +11,9 @@ ansible-playbook playbooks/hosts_configure.yaml --tags=base
 ```
 
 - `base` - Base role and all base tasks
+- `base.alloy` - Install and configure Grafana Alloy log shipping agent (when `base_alloy_setup` is true)
 - `base.apt` - Configure apt package manager and install packages
+- `base.binaries` - Install GitHub-released binaries defined in `base_github_binaries` (Debian-family hosts only)
 - `base.docker` - Configure Docker repositor
 - `base.dotfiles` - Configure dotfiles
 - `base.known_hosts` - Configure known_hosts file on the local machine
@@ -19,8 +21,10 @@ ansible-playbook playbooks/hosts_configure.yaml --tags=base
 - `base.geerlingguy.security` - Configure security settings using the geerlingguy.security role
 - `base.user` - Configure the default user
 - `base.postfix` - Configure postfix mail server
+- `base.swap` - Configure swap file (when `base_swap_file_setup` is true)
 - `base.timezone` - Configure the system timezone
 - `base.netplan` - Configure netplan networking
+- `base.zram` - Configure zram compressed swap (when `base_zram_setup` is true)
 
 ## Cloudflare Tags
 
@@ -75,7 +79,17 @@ ansible-playbook playbooks/hosts_configure.yaml --tags=fileserver
 - `fileserver.zfs` - Configure ZFS pools and datasets
 - `fileserver.nfs-server` - Configure NFS server
 - `fileserver.nfs-client` - Configure NFS client mounts
-- `fileserver.swap` - Configure swap file
+
+## Workstation Tags
+
+Configure workstations (desktops, laptops, WSL). Used with `playbooks/workstations.yaml`.
+
+```bash
+ansible-playbook playbooks/workstations.yaml --limit=$(hostname) --tags=workstation
+```
+
+- `workstation` - All workstation-specific tasks
+- `workstation.pipx` - Install pipx packages defined in `workstation_pipx_packages`
 
 ## Additional Service Tags
 

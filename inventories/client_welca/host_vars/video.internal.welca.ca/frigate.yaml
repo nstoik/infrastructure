@@ -1,0 +1,23 @@
+---
+# Frigate settings for video.internal.welca.ca
+# Rendered by files/frigate/config.yaml.j2 (see its header for all options).
+
+# No detector yet: CPU detection was too heavy for this VM. Add a GPU/Coral, then e.g.:
+# frigate_detectors:
+#   ov:
+#     type: openvino
+#     device: GPU
+
+frigate_cameras:
+  - name: camera_102
+    ip: 192.168.10.102
+  - name: camera_103
+    ip: 192.168.10.103
+  - name: camera_105
+    ip: 192.168.10.105
+  - name: camera_106
+    ip: 192.168.10.106
+  - name: camera_107
+    ip: 192.168.10.107
+  - name: camera_110
+    ip: 192.168.10.110

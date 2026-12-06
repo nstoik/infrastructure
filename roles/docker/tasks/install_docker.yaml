@@ -21,13 +21,14 @@
       when: docker_config_nvidia_gpu | bool
       become: true
 
-    # add the user to the docker group
-    - name: Add user to docker group
+    # add users to the docker group
+    - name: Add users to docker group
       ansible.builtin.user:
-        name: "{{ default_user }}"
+        name: "{{ item }}"
         groups: docker
         append: true
       become: true
+      loop: "{{ ([default_user] + (docker_extra_users | default([]))) | unique }}"
       notify: Restart docker
 
     # create the docker config directory
@@ -37,7 +38,10 @@
       ansible.builtin.file:
         path: "{{ docker_data_dir }}"
         state: directory
-        mode: "0766"
+        owner: root
+        group: root
+        # matches what the docker daemon enforces on its data-root at startup
+        mode: "0710"
       become: true
 
     # create the docker daemon config file

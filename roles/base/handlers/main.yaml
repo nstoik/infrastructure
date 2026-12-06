@@ -35,3 +35,18 @@
     daemon_reload: true
   changed_when: true
   become: true
+
+# Restart alloy
+- name: Restart alloy
+  ansible.builtin.systemd:
+    name: alloy
+    state: restarted
+    daemon_reload: true
+  become: true
+
+# Restart zramswap
+- name: Restart zramswap
+  ansible.builtin.systemd:
+    name: zramswap
+    state: restarted
+  become: true

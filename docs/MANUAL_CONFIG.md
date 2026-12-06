@@ -16,10 +16,8 @@ The [3D Printer Repo](https://github.com/nstoik/3D-printer) stores the configura
 Once the FileStash docker container is running, the configuration needs to be done manually.
 
 1. Navigate to the [web interface](https://filestash.home.stechsolutions.ca) and set the admin password that is saved in Bitwarden.
-2. Navigate to the [Admin Console](https://filestash.home.stechsolutions.ca/admin/backend).
-3. Add two `SFTP` backends and configure them to connect to:
-   - `storage.home.stechsolutions.ca/mnt/storage`
-   - `storage.home.stechsolutions.ca/mnt/zfs`
+2. Navigate to the [Admin Console](https://filestash.home.stechsolutions.ca/admin/storage).
+3. Add one `SFTP` backend and configure it to connect to `storage.home.stechsolutions.ca` with path `/export`.
 4. Use the default user as the username and the private key for the user as the password (typically the key from a desktop system that already has access configured).
 
 ## Open WebUI
@@ -56,6 +54,12 @@ The first account created through the UI becomes admin. API keys are enabled by 
 5. Go to **Admin Panel → Settings → Web Search**, enable web search, set the search engine to **SearXNG** with URL `http://searxng:8080`, and set the function calling mode to **Native**.
 6. Go to **Admin Panel → Settings → Interface** and set **Task Model (Local)** to the same model as your chat model (e.g. `qwen2.5:14b`). This reuses the already-loaded model for background tasks (title generation, tags, follow-up suggestions) and avoids VRAM thrashing. Using a different model only makes sense if both fit in VRAM simultaneously — with a 16 GB card and qwen2.5:14b (12.3 GiB), there is no room for a second large model.
 7. Go to **Admin Panel → Models → qwen2.5:14b → Advanced Params** and set `num_ctx` to `8192` or `16384` to reduce KV cache size and keep the model fully in VRAM (RX 7600 XT has 16GB).
+
+## Homebox
+
+The Homebox admin account password is saved in Bitwarden.
+
+To invite additional users without re-enabling open registration (`HBOX_OPTIONS_ALLOW_REGISTRATION`), generate an invite link from the collection page in the Homebox web UI and share it — invited users join the collection directly.
 
 ## Ntfy
 
@@ -142,6 +146,12 @@ ls /tmp/glacier_restore
 
 ## Tailscale
 
+### WSL
+
+Tailscale on WSL is installed as a Windows GUI application, not via Ansible. Download and install the [Tailscale Windows client](https://tailscale.com/download/windows). Once installed, WSL automatically routes through the Windows Tailscale client — no separate WSL installation is required.
+
+### Linux servers
+
 Some Tailscale configuration is done manually via the Tailscale admin console at [Tailscale Admin Console](https://login.tailscale.com/admin).
 
 ### Access Control
@@ -216,12 +226,12 @@ upscmd -u admin -p REPLACE_PASSWORD myups@localhost test.battery.start.deep
 ### Web Interface
 Access the NUT web interface (Peanut) at [peanut.home.stechsolutions.ca](https://peanut.home.stechsolutions.ca).
 
-## Prometheus & Grafana
+## Prometheus, Grafana & Loki
 
-Prometheus and Grafana are configured via Ansible. However, some additional manual steps may be needed:
+Prometheus (metrics), Loki (logs), and Grafana (visualization) are configured via Ansible. However, some additional manual steps may be needed:
 
 ### Grafana Datasources
-Check that Prometheus is configured as a datasource (should be auto-provisioned from [files/grafana/provisioning/](../files/grafana/provisioning/)).
+Check that **Prometheus** (metrics) and **Loki** (logs) are configured as datasources (both should be auto-provisioned from [files/grafana/provisioning/datasources/](../files/grafana/provisioning/datasources/)).
 
 ### Grafana Dashboards
 Dashboards in `files/grafana/provisioning/dashboards_json/` are **auto-provisioned** on deploy — no manual import needed. Current dashboards include:

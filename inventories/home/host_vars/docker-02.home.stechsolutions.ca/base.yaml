@@ -1,0 +1,15 @@
+---
+# Install Grafana Alloy to ship Traefik access logs to Loki
+base_alloy_setup: true
+
+base_alloy_log_sources:
+  - name: traefik
+    path: "/home/{{ default_user }}/docker_mounts/proxy/traefik/access.log"
+    job: traefik
+    json_expressions:
+      status: DownstreamStatus
+      method: RequestMethod
+      path: RequestPath
+    label_keys:
+      - status
+      - method

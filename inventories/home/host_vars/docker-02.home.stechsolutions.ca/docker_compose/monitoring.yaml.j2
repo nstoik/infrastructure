@@ -3,13 +3,13 @@ name: monitoring
 
 services:
   prometheus:
-    image: prom/prometheus:v3.7.3
+    image: prom/prometheus:v3.16.0
     user: 1000:1000
     networks:
       - traefik
       - prometheus_exporter
     container_name: prometheus
-    command: ['--config.file=/etc/prometheus/prometheus.yaml', '--web.external-url={{ prometheus_base_url }}']
+    command: ['--config.file=/etc/prometheus/prometheus.yaml', '--web.external-url={{ prometheus_base_url }}', '--config.auto-reload']
     volumes:
         - /home/{{ default_user }}/docker_mounts/monitoring/prometheus:/etc/prometheus
         - /home/{{ default_user }}/docker_mounts/monitoring/prometheus/data:/prometheus
@@ -41,7 +41,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/prometheus/prometheus/releases"
   alertmanager:
-    image: prom/alertmanager:v0.29.0
+    image: prom/alertmanager:v0.34.2
     user: 1000:1000
     networks:
       - traefik
@@ -80,7 +80,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/prometheus/alertmanager/releases"
   ntfy-alertmanager:
-    image: xenrox/ntfy-alertmanager:0.5.0
+    image: xenrox/ntfy-alertmanager:1.0.2
     networks:
       - traefik
       - prometheus_exporter
@@ -98,7 +98,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://hub.xenrox.net/~xenrox/ntfy-alertmanager/"
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    image: ghcr.io/google/cadvisor:v0.60.6
     networks:
       - traefik
     container_name: cadvisor
@@ -126,12 +126,12 @@ services:
       - "traefik.http.routers.cadvisor.entrypoints=websecure"
       - "traefik.http.routers.cadvisor.tls.certresolver=letsencrypt"
       # Whitelist IPs for Tailscale, Docker, and local network
-      - "traefik.http.middlewares.cadvisor-IPAllowList.IPAllowList.sourcerange=100.64.0.0/10,10.0.0.0/8,172.16.0.0/12"
+      - "traefik.http.middlewares.cadvisor-IPAllowList.IPAllowList.sourcerange={{ traefik_private_cidrs }}"
       - "traefik.http.routers.cadvisor.middlewares=cadvisor-IPAllowList,cadvisor-replace-path"
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/google/cadvisor/releases"
   prometheus-pve-exporter:
-    image: prompve/prometheus-pve-exporter:3.5.5
+    image: prompve/prometheus-pve-exporter:3.11.0
     networks:
       - prometheus_exporter
     container_name: prometheus-pve-exporter
@@ -144,15 +144,32 @@ services:
     labels:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/prometheus-pve/prometheus-pve-exporter/releases"
+  prometheus-pbs-exporter:
+    # PBS 4.2 rejects this exporter's API token auth (#206, open upstream as of v0.10.0):
+    # check for a fix before upgrading PBS past 3.x
+    image: ghcr.io/natrontech/pbs-exporter:v0.10.0
+    networks:
+      - prometheus_exporter
+    container_name: prometheus-pbs-exporter
+    environment:
+      - PBS_USERNAME=prometheus@pbs
+      - PBS_API_TOKEN_NAME=prometheus
+      - PBS_API_TOKEN={{ secret_pbs_prometheus_token }}
+      # remove this when PBS is proxied via traefik
+      - PBS_INSECURE=true
+    restart: unless-stopped
+    labels:
+      - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
+      - "wud.link.template=https://github.com/natrontech/pbs-exporter/releases"
   prometheus-pihole-exporter:
-    # Use the latest version to get the --skip_tls_verification option. Once a new version is released, update the image tag.
-    image: ekofr/pihole-exporter:latest
+    image: ekofr/pihole-exporter:v1.3.1
     networks:
       - prometheus_exporter
     container_name: prometheus-pihole-exporter
     command: ["./pihole-exporter", "-skip_tls_verification", "true"]
     healthcheck:
-      test: ["CMD", "wget", "--tries=1", "--spider", "http://localhost:9617/metrics"]
+      # image has no shell or wget since v1.3.0; use the exporter's own check
+      test: ["CMD", "./pihole-exporter", "-healthcheck"]
       interval: 300s
       retries: 5
       timeout: 10s
@@ -167,7 +184,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/eko/pihole-exporter/releases"
   prometheus-nut-exporter:
-    image: ghcr.io/druggeri/nut_exporter:3.2.2
+    image: ghcr.io/druggeri/nut_exporter:3.3.0
     networks:
       - prometheus_exporter
     container_name: prometheus-nut-exporter
@@ -181,7 +198,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/druggeri/nut_exporter/releases"
   prometheus-tailscale-exporter:
-    image: adinhodovic/tailscale-exporter:0.3.0
+    image: adinhodovic/tailscale-exporter:0.7.1
     networks:
       - prometheus_exporter
     container_name: prometheus-tailscale-exporter
@@ -194,11 +211,13 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/adinhodovic/tailscale-exporter/releases"
   peanut:
-    image: brandawg93/peanut:5.17.0
+    image: brandawg93/peanut:6.1.2
     networks:
       - traefik
       - prometheus_exporter
     container_name: peanut
+    environment:
+      - AUTH_DISABLED=true
     volumes:
       - /home/{{ default_user }}/docker_mounts/monitoring/peanut:/config
     restart: unless-stopped
@@ -209,6 +228,8 @@ services:
       - "traefik.http.services.peanut.loadbalancer.server.port=8080"
       - "traefik.http.routers.peanut.entrypoints=websecure"
       - "traefik.http.routers.peanut.tls.certresolver=letsencrypt"
+      - "traefik.http.middlewares.peanut-IPAllowList.IPAllowList.sourcerange={{ traefik_private_cidrs }}"
+      - "traefik.http.routers.peanut.middlewares=peanut-IPAllowList"
       - "homepage.group=Monitoring"
       - "homepage.name=MyUPS"
       - "homepage.description=NUT Monitoring"
@@ -223,7 +244,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/brandawg93/peanut/releases"
   grafana:
-    image: grafana/grafana:12.3.0
+    image: grafana/grafana:13.3.0
     networks:
       - traefik
       - prometheus_exporter
@@ -255,6 +276,37 @@ services:
       - "homepage.widget.password={{ secret_grafana_password }}"
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://grafana.com/docs/grafana/latest/whatsnew/"
+
+  loki:
+    image: grafana/loki:3.7.9
+    user: 1000:1000
+    networks:
+      - traefik
+      - prometheus_exporter
+    container_name: loki
+    volumes:
+      - /home/{{ default_user }}/docker_mounts/monitoring/loki:/loki
+      - /home/{{ default_user }}/docker_mounts/monitoring/loki/config/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+    command: -config.file=/etc/loki/loki-config.yaml
+    healthcheck:
+      # image is distroless since 3.6; loki -health checks localhost:3100/ready
+      test: ["CMD", "/usr/bin/loki", "-health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.loki.rule=Host(`{{ loki_domain }}`)"
+      - "traefik.http.services.loki.loadbalancer.server.port=3100"
+      - "traefik.http.routers.loki.entrypoints=websecure"
+      - "traefik.http.routers.loki.tls.certresolver=letsencrypt"
+      - "traefik.http.middlewares.loki-IPAllowList.IPAllowList.sourcerange={{ traefik_private_cidrs }}"
+      - "traefik.http.routers.loki.middlewares=loki-IPAllowList"
+      - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
+      - "wud.link.template=https://github.com/grafana/loki/releases"
 
 networks:
   traefik:

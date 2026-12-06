@@ -1,7 +1,8 @@
 # Inventory Management
 
-This repository supports multiple independent inventory sets, each managing different infrastructure environments. For example:
-- `home` - Home lab and local StechSolutions infrastructure
+This repository supports multiple independent inventory sets, each managing different infrastructure environments:
+- `home` - Home lab and local StechSolutions infrastructure (default)
+- `workstations` - Personal desktops and laptops (WSL and native Linux)
 - `client_welca` - Client site infrastructure (Proxmox host on remote site)
 - `client_parents` - Parents' site infrastructure (two Proxmox nodes, Frigate NVR, PBS)
 
@@ -24,6 +25,16 @@ infrastructure/
 │   │   │   │   └── vault.yaml.example
 │   │   │   └── <group>.yaml
 │   │   └── host_vars/
+│   ├── workstations/              # Workstations inventory (desktops, laptops, WSL)
+│   │   ├── inventory.yaml
+│   │   ├── group_vars/
+│   │   │   ├── all/
+│   │   │   │   ├── main.yaml
+│   │   │   │   ├── vault.yaml     # Encrypted secrets (auto-loaded)
+│   │   │   │   └── vault.yaml.example
+│   │   │   └── wsl.yaml
+│   │   ├── host_vars/
+│   │   └── README.md
 │   ├── client_welca/              # Client site inventory
 │   │   ├── inventory.yaml
 │   │   ├── group_vars/
@@ -232,7 +243,7 @@ Each inventory should have an encrypted `inventories/<inventory>/group_vars/all/
 - Service-specific secrets
 
 **Important:** 
-- Never commit unencrypted `vault.yaml` files (Git pre-commit hook prevents this)
+- Never commit unencrypted `vault.yaml` files (Git pre-commit and pre-push hooks prevent this)
 - Store `vault_pass_<inventory>.txt` securely outside of Git
 - Add vault password files to `.gitignore` (already configured)
 

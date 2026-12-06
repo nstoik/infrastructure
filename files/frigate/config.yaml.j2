@@ -1,0 +1,61 @@
+---
+# Frigate NVR configuration — managed by Ansible, do not edit on the host.
+# Per-host settings live in host_vars/<host>/frigate.yaml.
+# https://docs.frigate.video/configuration/
+#
+# Expects the host's compose file to run a service named `mosquitto` (with
+# files/frigate/mosquitto.conf) on the same network, with no published port.
+#
+# Variables:
+#   frigate_cameras (required): list of cameras
+#     - name:   camera name in Frigate
+#       ip:     camera IP address
+#       stream: RTSP path (default: stream1)
+#       user:   RTSP username (default: admin); password is secret_camera_password
+#       detect: enable object detection (default: true when frigate_detectors is set)
+#   frigate_detectors: detectors mapping passed through as-is, e.g.
+#     { ov: { type: openvino, device: GPU } }. Omit to disable detection.
+#   frigate_record_retain_days (default 14), frigate_event_retain_days (default 30),
+#   frigate_snapshot_retain_days (default 14)
+
+mqtt:
+  enabled: true
+  host: mosquitto
+  port: 1883
+
+{% if frigate_detectors is defined %}
+detectors:
+  {{ frigate_detectors | to_nice_yaml(indent=2) | indent(2) | trim }}
+{% else %}
+# No detector defined — object detection is off; cameras record only.
+{% endif %}
+
+cameras:
+{% for camera in frigate_cameras %}
+{%   set detect = camera.detect | default(frigate_detectors is defined) %}
+  {{ camera.name }}:
+    ffmpeg:
+      inputs:
+        - path: rtsp://{{ camera.user | default('admin') }}:{{ secret_camera_password }}@{{ camera.ip }}/{{ camera.stream | default('stream1') }}
+          roles:
+            - record
+{%   if detect %}
+            - detect
+{%   endif %}
+    detect:
+      enabled: {{ detect | lower }}
+{% endfor %}
+
+record:
+  enabled: true
+  retain:
+    days: {{ frigate_record_retain_days | default(14) }}
+    mode: all  # retain all footage, not just motion
+  events:
+    retain:
+      default: {{ frigate_event_retain_days | default(30) }}
+
+snapshots:
+  enabled: true
+  retain:
+    default: {{ frigate_snapshot_retain_days | default(14) }}
