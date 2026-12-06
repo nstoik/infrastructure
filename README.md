@@ -65,7 +65,7 @@ infrastructure/
 
 - **Multi-inventory support** - Manage multiple infrastructure environments with isolated vaults
 - **Automated configuration** - IaC with Ansible across Proxmox, Docker, RPi, and cloud hosts
-- **Encrypted secrets** - Vault-protected secrets per inventory, pre-commit hook prevents accidental commits
+- **Encrypted secrets** - Vault-protected secrets per inventory, pre-commit and pre-push hooks prevent accidental commits
 - **Flexible playbooks** - Run full configuration or specific tags for target updates
 - **Comprehensive documentation** - Setup guides, usage examples, and service-specific docs
 - **Reusable roles** - Modular roles for base system, Docker, Proxmox, fileserver, and more

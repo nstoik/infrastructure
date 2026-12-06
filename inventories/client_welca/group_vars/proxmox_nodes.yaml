@@ -35,6 +35,8 @@ scrutiny_collector_install: false
 # Set to false if the controller cannot resolve the proxmox hostnames (e.g. .internal DNS zones).
 proxmox_update_known_hosts: false
 
+proxmox_known_hosts_comment: "Proxmox Host: {{ ansible_hostname }}-welca"
+
 # Override default storage (home uses 'data', welca uses 'local-lvm')
 proxmox_import_storage: local-lvm
 

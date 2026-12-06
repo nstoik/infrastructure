@@ -67,7 +67,7 @@ From `../requirements.yaml`:
 - **File**: `../inventories/<inventory>/group_vars/all/vault.yaml` (encrypted, committed to git)
 - **Common secrets**: SSH keys, DO/Cloudflare tokens, passwords, IPMI credentials
 - **Usage**: Auto-loaded by Ansible via `group_vars/all/` — no `vars_files` needed in playbooks; variables are available in every play for the active inventory
-- **Pre-commit hook**: `../scripts/git-init.sh` prevents unencrypted vault commits
+- **Git hooks**: `../scripts/git-init.sh` installs pre-commit and pre-push hooks that block unencrypted vault files
 - **Ansible config** (`../ansible.cfg`): `vault_identity_list = home@./vault_pass.txt`
 
 ## Playbook Invocation
