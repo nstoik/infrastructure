@@ -19,8 +19,7 @@ services:
     # is bound to the LAN address only, not the camera interface.
     ports:
       - "{{ ansible_host }}:8971:8971"
-    # Not privileged: recording-only needs no host devices. For a GPU detector,
-    # pass just the device (e.g. devices: [/dev/dri/renderD128:/dev/dri/renderD128]).
+    # Add devices: [/dev/dri/renderD128] when enabling a GPU detector.
     shm_size: "512mb"
     volumes:
       - /etc/localtime:/etc/localtime:ro

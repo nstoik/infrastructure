@@ -3,6 +3,9 @@
 # Per-host settings live in host_vars/<host>/frigate.yaml.
 # https://docs.frigate.video/configuration/
 #
+# Expects the host's compose file to run a service named `mosquitto` (with
+# files/frigate/mosquitto.conf) on the same network, with no published port.
+#
 # Variables:
 #   frigate_cameras (required): list of cameras
 #     - name:   camera name in Frigate
@@ -17,7 +20,7 @@
 
 mqtt:
   enabled: true
-  host: mosquitto  # the mosquitto service in the same compose project
+  host: mosquitto
   port: 1883
 
 {% if frigate_detectors is defined %}
