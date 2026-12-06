@@ -17,7 +17,7 @@
 
 mqtt:
   enabled: true
-  host: 127.0.0.1  # mosquitto.conf listens here
+  host: mosquitto  # the mosquitto service in the same compose project
   port: 1883
 
 {% if frigate_detectors is defined %}

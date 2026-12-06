@@ -5,7 +5,7 @@ services:
   mosquitto:
     image: eclipse-mosquitto:2.0.22
     container_name: mosquitto
-    network_mode: host
+    # No ports published: only Frigate reaches it, over the compose network.
     volumes:
       - /home/{{ default_user }}/docker_mounts/frigate/mosquitto/config:/mosquitto/config
       - /home/{{ default_user }}/docker_mounts/frigate/mosquitto/data:/mosquitto/data
@@ -14,7 +14,11 @@ services:
   frigate:
     image: ghcr.io/blakeblackshear/frigate:0.17.1
     container_name: frigate
-    network_mode: host
+    # Bridge networking, so only the published port is reachable. Never publish
+    # 5000 (unauthenticated API) or 1984 (go2rtc API). 8971 requires a login and
+    # is bound to the LAN address only, not the camera interface.
+    ports:
+      - "{{ ansible_host }}:8971:8971"
     # Not privileged: recording-only needs no host devices. For a GPU detector,
     # pass just the device (e.g. devices: [/dev/dri/renderD128:/dev/dri/renderD128]).
     shm_size: "512mb"
