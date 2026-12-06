@@ -1,13 +1,16 @@
 ---
 # Host variables for vpn.parents (Nelson's Tailscale subnet router at parents' site)
 # This VM is Nelson's infrastructure — managed from the home inventory.
-# It advertises 10.200.1.0/24 so Ansible can reach pve1/pve2 in client_parents.
+# Long term it will advertise 10.200.1.0/24 (Tailscale subnet route) so Ansible can
+# reach pve1/pve2 in client_parents. For now the site LAN is reached via a VPN client.
 #
 # TODO: Rename VM from 'vpn.arnie-karen' to 'vpn.parents':
 #   1. SSH in: sudo hostnamectl set-hostname vpn.parents
 #   2. Rename the machine in Tailscale admin console (https://login.tailscale.com/admin/machines)
 #   3. Update ansible_host below if Tailscale IP changes
 
+# 10.50.50.3 doesn't respond (2026-12-06); the VM is 10.200.1.8 on the site LAN.
+# Switch to its Tailscale address once the subnet route is in place.
 ansible_host: 10.50.50.3
 
 # TODO: VM currently bootstrapped with 'arnie' user. Migrate to 'nelson':

@@ -6,237 +6,117 @@
 ## Status summary
 
 - **Plan A — Barn renter VLAN**: ✅ Complete. Fiber run, switches installed, VLAN 30 + firewall rules configured.
-- **Plan B — `client_parents` inventory + new Proxmox nodes**: 🔲 Repo work not started. pve1 and pve2 are both racked and online (verified 2026-10-01).
-- **Plan C — Frigate, PBS**: 🔲 Pending Plan B. C.1 VM migration physically done; Tailscale/Ansible verification pending. PBS box (old node) racked and online (verified 2026-10-01); datastore config pending (C.3).
+- **Plan B — `client_parents` inventory + new Proxmox nodes**: 🟡 Repo work done (inventory, vault,
+  `select-inventory.sh`, `vpn.parents` in `home`). Remaining: bootstrap pve1 and pve2 with Ansible (see Plan B → Remaining steps).
+- **Plan C — Frigate, PBS**: 🔲 Pending Plan B; done in a separate PR. C.1 VM migration physically done.
+  PBS box (old node) racked and online; datastore config pending (C.3).
 
 ## Shared facts
 
 - Server/device LAN: `10.200.1.0/24` (Proxmox nodes, cameras, network gear).
 - WiFi/user LAN: `10.200.2.0/24` (separate, not managed here).
-- Hosts:
-  - `pve1.internal.arniekaren.ca` → `10.200.1.4` (house, up). System hostname is `pve`; inventory uses `pve1` with `ansible_host: 10.200.1.4` — no system rename needed.
-  - `pve2.internal.arniekaren.ca` → `10.200.1.5` (shop; racked and online, BIOS VT-d enabled).
-  - `pbs.internal.arniekaren.ca` → `10.200.1.3` (old node — wiped, reinstalled as PBS, racked and online, Plan C.3).
-  - `vpn.arnie-karen` → Tailscale `100.103.27.144` (`vpn-arnie-karen.tailfacdb.ts.net`); `10.200.1.8` on the site LAN. Online (verified 2026-10-01).
+- Hosts (all reachable on SSH, verified 2026-12-06):
+  - `pve1.internal.arniekaren.ca` → `10.200.1.4` (house). System hostname is `pve`; inventory uses `pve1`
+    with `ansible_host` — no rename needed. Proxmox VE 9.1, runs the `ha` and `vpn.parents` VMs.
+    Not yet bootstrapped (only `root` exists).
+  - `pve2.internal.arniekaren.ca` → `10.200.1.5` (shop; BIOS VT-d enabled). Not yet bootstrapped. Its root
+    password differs from pve1's — stored as `secret_pve2_root_password`.
+  - `pbs.internal.arniekaren.ca` → `10.200.1.3` (old node, reinstalled as PBS — Plan C.3).
+  - `vpn.parents` (VM on pve1, formerly `vpn.arnie-karen`) → `10.200.1.8` on the site LAN; Tailscale
+    `100.103.27.144` (machine still named `vpn-arnie-karen.tailfacdb.ts.net`). Managed from the **`home`**
+    inventory (`inventories/home/host_vars/vpn.parents.yaml`), since it is Nelson's infrastructure.
+  - `ha` → Home Assistant OS VM on pve1. Declared in the inventory for tracking only (no SSH).
+- **How Ansible reaches `10.200.1.x`:**
+  - **Now:** a VPN client on Nelson's PC routes the site LAN directly. No jump host or extra SSH args.
+  - **Long term:** Tailscale, with `vpn.parents` advertising `10.200.1.0/24` as a subnet route.
 - Domain `arniekaren.ca` not yet registered — internal names only for now.
-- Ansible reaches `10.200.1.x` hosts by using `vpn.arnie-karen` as an SSH **jump host** over Tailscale. No subnet route — the `10.200.1.0/24` LAN is deliberately not exposed to the tailnet.
 - Modeled on `inventories/client_welca` (no ACME, `local-zfs` storage, daily backups, ntfy notifications).
 - UPS is an EcoFlow → `proxmox_nut_configure: false` across the inventory.
 - Frigate hwaccel: Intel iGPU on pve2 → `preset-vaapi` + `/dev/dri` passthrough.
 
 ## Remaining pre-work checklist
 
-### Off-site — Plan B repo work
-- Create `inventories/client_parents/` and all files in it
-  (`inventory.yaml`, `group_vars/all/main.yaml`, `vault.yaml(.example)`,
-  `proxmox_nodes.yaml`, `proxmox_vms.yaml`, host_vars for pve1/pve2 and
-  vpn.arnie-karen, `proxmox_vms/hosts.yaml` skeleton).
-- Generate the encrypted vault and the gitignored `vault_pass_client_parents.txt`.
-- Add the `client_parents)` case to `scripts/select-inventory.sh`.
-- Add the inventory entry to `docs/INVENTORIES.md`.
-- Remove `vpn.arnie-karen` from `inventories/home/inventory.yaml` and
-  delete `inventories/home/host_vars/vpn.arnie-karen.yaml`.
-- Remove `secret_become_pass_arnie` from `home`'s vault and `.vault.yaml.example`.
-- Run `ansible-inventory --list`, `--syntax-check`, and `--check` against the new inventory.
-- Confirm `ansible -m ping vpn.arnie-karen` works.
-- Set the SSH jump host for `proxmox_nodes` / `proxmox_pbs` (see Manual prerequisites).
+### Plan B (this PR)
+- Add `secret_pve2_root_password` to the `client_parents` vault.
+- Bootstrap pve1, then pve2 (see Plan B → Remaining steps).
 
-### Off-site — Plan C scaffolding
-- Create `host_vars/<frigate>.yaml` with the 3 existing cameras pre-populated.
-- Add `secret_camera_<name>_rtsp` for the 3 existing cameras to the vault.
-- Scaffold `files/frigate/config.yml.j2` and the Frigate compose service via the `new-docker-service` skill.
-- Pre-fill `host_vars/pbs.internal.arniekaren.ca.yaml` with `ansible_host: 10.200.1.3`
-  and pre-write the `proxmox_storage` blocks for `pve1.yaml` / `pve2.yaml` as
-  commented-out blocks.
+### Plan C (separate PR)
+- Frigate host_vars with the 3 existing cameras, using the shared `files/frigate/config.yaml.j2`
+  template from #178. That template uses one `secret_camera_password`; the per-camera secrets planned
+  here (`secret_camera_<name>_rtsp`) need a small template change.
+- Pre-fill `host_vars/pbs.internal.arniekaren.ca.yaml` (`ansible_host: 10.200.1.3`) and the
+  commented-out `proxmox_storage` blocks for pve1/pve2.
 
-### On-site — remaining
-pve2 and the PBS box are racked and online, and pve2's BIOS VT-d is enabled —
-see Shared facts. Left to do:
-- pve2 iGPU passthrough (once Proxmox is up, remotely): `intel_iommu=on iommu=pt` in GRUB, blacklist `i915`, bind iGPU to `vfio-pci`.
+### On-site / remote manual work
+- pve2 iGPU passthrough (remote, once bootstrapped): `intel_iommu=on iommu=pt` in GRUB, blacklist `i915`,
+  bind iGPU to `vfio-pci`. Verify with `lspci -nnk | grep vfio-pci`.
 - If recordings strategy is Option A: physically install recording drives in pve2.
 - Install the 4 new cameras (when they arrive / on a later visit).
-- Configure PBS datastore (layout still open — see Open Items).
+- Configure PBS datastore (layout still open — see Plan C open items).
 
 ---
 
 # Plan B — Bootstrap `client_parents` inventory + new Proxmox nodes
 
-## Context
+## What's in the repo
 
-We're adding a new client inventory, `client_parents`, to manage two Proxmox nodes at
-the parents' site. This plan stops at "two empty managed Proxmox hosts" and
-"`vpn.arnie-karen` now managed from `client_parents` instead of `home`."
+- `inventories/client_parents/`, modeled on `client_welca`:
+  - `inventory.yaml`: `proxmox_nodes` = pve1, pve2; `proxmox_pbs` empty until Plan C.3;
+    `ha` as a bare host for tracking only.
+  - `group_vars/all/main.yaml`: `default_user: arnie` plus `nelson` (dotfiles, SSH keys), America/Edmonton.
+  - `group_vars/all/vault.yaml` (encrypted, vault ID `client_parents`) and `vault.yaml.example`.
+  - `group_vars/proxmox_nodes.yaml`: `local-zfs`, no ACME/healthchecks/scrutiny, Ubuntu 24.04 template
+    (id 9001), ntfy → `https://ntfy.stechsolutions.ca/Proxmox`, daily 04:30 backup to `local`
+    (`backup-daily`; replaced by a PBS job in C.3), `arnie@pam` in Admins.
+  - `host_vars/pve1…` and `host_vars/pve2…`: `ansible_host`, `proxmox_nut_configure: false`,
+    `proxmox_storage` commented out until PBS exists. pve2 sets `proxmox_root_password`.
+  - `proxmox_vms/hosts.yaml`: empty skeleton (Frigate added in C.2). `ha` stays out of it because
+    `start_vm.yaml` runs `cloud-init status --wait` over SSH, which fails on HAOS.
+- `scripts/select-inventory.sh`: `client_parents` case.
+- `home` inventory: `vpn.arnie-karen` renamed to `vpn.parents`. It stays in `home` (not moved to
+  `client_parents`, as originally planned) and still connects as `arnie` until migrated to `nelson`
+  (TODOs in its host_vars).
+- `pve_hosts.yaml` / `pbs_hosts.yaml`: the root bootstrap play uses
+  `proxmox_root_password | default(secret_user_password)`, so a node can have its own root password.
 
-`vpn.arnie-karen` is migrated **at the inventory level** (not the VM level) here —
-its host_vars and become password move from `home` to `client_parents`. The VMs are
-already physically on pve1 (C.1 is done).
+## Remaining steps
 
-## Files to create — all under `inventories/client_parents/`
+Run from the repo root. `select-inventory.sh` must be **sourced**, not executed:
 
-### `inventory.yaml`
-Mirror `inventories/client_welca/inventory.yaml`.
-- `proxmox_nodes`: `pve1`, `pve2`
-- `proxmox_pbs`: empty (added in Plan C)
-- `proxmox_vms`: `ha`, `vpn.arnie-karen`, `frigate` (loaded from
-  `proxmox_vms/hosts.yaml`). `ha` and `frigate` come into existence in Plan C;
-  declaring them here is fine — they just won't resolve until hosts exist.
-- `proxmox_containers`: empty.
-
-### `group_vars/all/main.yaml`
-Copy from `inventories/client_welca/group_vars/all/main.yaml` and adjust:
-- `default_user: "arnie"`
-- `default_user_email`: `nstoik@stechsolutions.ca`
-- Two-user pattern: `arnie` primary + `nelson` with dotfiles + SSH keys
-- `timezone`: `America/Edmonton`
-- `allowed_users: [arnie, nelson]`, passworded sudo for `arnie`
-
-### `group_vars/all/vault.yaml` + `vault.yaml.example`
-Copy `inventories/client_welca/group_vars/all/vault.yaml.example` and rename the
-`welca:` sub-key under `secret_ssh_keys` to `arnie:`.
-
-Required secrets (Plan B only — camera secrets added in Plan C):
-- `secret_user_password` and `secret_user_password_prehashed` for `arnie`.
-  Migrated from `home`'s vault (`secret_become_pass_arnie`). Generate prehashed
-  with `mkpasswd -m sha-512` if not already present.
-- `secret_become_pass` (same value as above).
-- `secret_nelson_password`, `secret_nelson_password_prehashed`.
-- `secret_ssh_keys` with `arnie:` and `nelson:` sub-keys.
-- `secret_ntfy_tokens.Proxmox` (fresh ntfy token for this site).
-
-Encrypt:
 ```bash
-ansible-vault encrypt inventories/client_parents/group_vars/all/vault.yaml \
-  --vault-id client_parents@./vault_pass_client_parents.txt \
-  --encrypt-vault-id client_parents
-```
-
-### `group_vars/proxmox_nodes.yaml`
-Copy from welca. Key settings:
-- `proxmox_import_storage: local-zfs`
-- `proxmox_acme_setup: false`, `proxmox_backup_healthchecks_setup: false`, `scrutiny_collector_install: false`
-- Cloud image template (Ubuntu 24.04, id 9001, recreate)
-- ntfy targets → `https://ntfy.stechsolutions.ca/Proxmox`
-- `proxmox_backups`: daily 04:30 to `local` with `id: backup-daily`
-  (replaced with a PBS entry under a different id in Plan C — see C.3)
-- `proxmox_users`: `arnie@pam` in Admins. No `prometheus@pve` (home-only).
-
-### `group_vars/proxmox_vms.yaml`
-Copy from welca (qemu-guest-agent package + service, vault become password).
-
-### `host_vars/pve1.internal.arniekaren.ca.yaml` and `host_vars/pve2.internal.arniekaren.ca.yaml`
-Modeled on `inventories/client_welca/host_vars/pve.internal.welca.ca.yaml`:
-- `ansible_host: 10.200.1.4` (pve1) and `10.200.1.5` (pve2).
-- `proxmox_nut_configure: false`.
-- `proxmox_storage`: empty in Plan B; populated in Plan C once PBS is up.
-  Shape mirrors `inventories/home/host_vars/pve3.home.stechsolutions.ca.yaml:9-18`
-  — single shared namespace `proxmox-vms`, not per-host.
-- Omit `neofetch` from custom package list (per existing welca comment).
-- pve2 host_vars: note iGPU passthrough prereqs (see manual prereqs below).
-
-### `host_vars/vpn.arnie-karen.yaml`
-Move `inventories/home/host_vars/vpn.arnie-karen.yaml` to
-`inventories/client_parents/host_vars/vpn.arnie-karen.yaml` and simplify to:
-```yaml
-ansible_host: 100.103.27.144   # Tailscale IP; was 10.50.50.3
-```
-`ansible_user: arnie` and `ansible_become_password` come from `group_vars/all/main.yaml`.
-
-**Tailscale stays manual.** Home's host_vars sets no `tailscale_setup` flag — the
-Tailscale config has always been hand-rolled. It is used as an SSH jump host only;
-do not advertise `10.200.1.0/24`. Migrating the VM whole preserves
-Tailscale state.
-
-### `proxmox_vms/hosts.yaml` (skeleton in Plan B)
-Mirror `inventories/client_welca/proxmox_vms/hosts.yaml`.
-
-**Idempotency note** (`roles/proxmox/tasks/create_vm.yaml:10-13`): the clone step
-short-circuits if `/etc/pve/qemu-server/<vmid>.conf` already exists. Listing
-a migrated VM is safe — the create step no-ops.
-
-**However**, `start_vm.yaml:78` runs `cloud-init status --wait` over SSH on every
-listed VM. This breaks on HAOS. Conclusion:
-- Include `vpn.arnie-karen` (Linux VM, has SSH — safe).
-- **Do NOT include `ha`** (assume HAOS). Declare `ha` only as a top-level
-  `all.hosts` entry in `inventory.yaml` for tracking.
-- `frigate` is greenfield — full `proxmox_vm` block, runs normally.
-
-## Files to modify — outside the new inventory
-
-### `scripts/select-inventory.sh`
-```bash
-client_parents)
-  export ANSIBLE_INVENTORY="./inventories/client_parents"
-  export ANSIBLE_VAULT_IDENTITY_LIST="client_parents@./vault_pass_client_parents.txt"
-  echo "Selected inventory: client_parents"
-  ;;
-```
-
-### `vault_pass_client_parents.txt`
-New gitignored file at repo root. Already covered by existing `vault_pass*.txt` rule.
-
-### `docs/INVENTORIES.md`
-Add a one-line entry pointing to the new inventory.
-
-### `inventories/home/inventory.yaml`
-Remove the two `vpn.arnie-karen` references (top-level `all.hosts` and `nodes_remote.hosts`).
-
-### `inventories/home/host_vars/vpn.arnie-karen.yaml`
-Delete.
-
-### `inventories/home/group_vars/all/vault.yaml` + `vault.yaml.example`
-Remove `secret_become_pass_arnie` from both files.
-
-## Manual prerequisites (before Ansible runs against pve1/pve2)
-
-1. **SSH jump host.** Off-site, `10.200.1.x` is reachable only through
-   `vpn.arnie-karen` (Tailscale `100.103.27.144`) — no subnet route, by design.
-   Set in `group_vars/proxmox_nodes.yaml` (and the PBS group):
-   ```yaml
-   ansible_ssh_common_args: "-o ProxyJump=arnie@100.103.27.144"
-   ```
-   Requires key-based SSH to the jump host. Manually: `ssh -J arnie@100.103.27.144 root@10.200.1.4`.
-2. pve2 (shop): racked and online (network on `10.200.1.5/24`, root SSH, `local-zfs`
-   single disk, BIOS VT-d).
-3. pve2 iGPU passthrough, remaining (once Proxmox is up): `intel_iommu=on iommu=pt`
-   in GRUB, blacklist `i915`, bind iGPU to `vfio-pci`. Confirm with
-   `lspci -nnk | grep vfio-pci`.
-
-## Execution
-
-**Remote — once Tailscale is confirmed:**
-```bash
-source setenv.sh
+source scripts/setenv.sh
 source scripts/select-inventory.sh client_parents
-ansible-galaxy install -r requirements.yaml
-ansible-inventory --list
-ansible-playbook playbooks/hosts_configure.yaml --syntax-check
-ansible -m ping vpn.arnie-karen
-ansible-playbook playbooks/hosts_configure.yaml --limit=vpn.arnie-karen --check
-```
+ansible-vault edit inventories/client_parents/group_vars/all/vault.yaml   # add secret_pve2_root_password
 
-**After pve1/pve2 are reachable:**
-```bash
-ansible-playbook playbooks/hosts_configure.yaml --limit=proxmox_nodes --check
-ansible-playbook playbooks/proxmox/pve_hosts.yaml
+# Bootstrap (logs in as root with the vault password and creates arnie/nelson)
+ansible-playbook playbooks/proxmox/pve_hosts.yaml --limit pve1.internal.arniekaren.ca
+ansible-playbook playbooks/proxmox/pve_hosts.yaml --limit pve2.internal.arniekaren.ca
 ansible-playbook playbooks/proxmox/pve_hosts_templates.yaml
+ansible-playbook playbooks/hosts_configure.yaml --limit proxmox_nodes --check
 ```
 
-Re-run home's playbook to confirm no regressions:
-```bash
-source scripts/select-inventory.sh home
-ansible-playbook playbooks/hosts_configure.yaml --check
-```
+Notes:
+- A `--check` run of `pve_hosts.yaml` can't get past user creation on a node that hasn't been bootstrapped
+  (the dotfiles step runs as `nelson`, who doesn't exist yet). The first real run is the real test.
+- pve1 had 251 upgradable packages (2026-12-06) and runs live VMs. The base role dist-upgrades but does not
+  reboot Proxmox nodes. To defer the upgrade on the first run, add `-e base_apt_update_packages=false`.
+- Always pass `--limit`: `ha` has no SSH, so plays targeting `all` report it unreachable.
 
 ## Verification
 
-- pve1 and pve2 are reachable, configured, and idempotent on re-run.
-- `ansible -m ping vpn.arnie-karen` from `client_parents` succeeds.
-- `home` inventory parses cleanly with no `vpn.arnie-karen` references.
-- pve2's iGPU shows `vfio-pci` driver bound at the host.
+- pve1 and pve2 configured and idempotent on re-run.
+- `arnie` and `nelson` can SSH to both nodes with their keys.
+- pve2's iGPU shows the `vfio-pci` driver (after the manual passthrough steps).
+- `home` inventory parses cleanly; `vpn.parents` reachable.
 
 ## Open items
 
-- Root cause of `vpn.arnie-karen` outage unknown — suspect bad network cable/plug at the house. Investigate on-site.
+- `vpn.parents` host_vars has `ansible_host: 10.50.50.3`, which doesn't respond (2026-12-06). Its LAN
+  address is `10.200.1.8`; switch to the Tailscale address once the subnet route is set up.
+- Migrate `vpn.parents` from the `arnie` user to `nelson`, then remove `secret_become_pass_arnie` from the
+  `home` vault (steps in its host_vars).
+- Rename the Tailscale machine `vpn-arnie-karen` to `vpn-parents`.
+- Root cause of the earlier `vpn.arnie-karen` outage unknown — suspect a bad cable/plug at the house.
 
 ---
 
@@ -246,14 +126,14 @@ ansible-playbook playbooks/hosts_configure.yaml --check
 
 With Plan B complete, this plan provisions Frigate on pve2, onboards cameras, and
 repurposes the old node as PBS. VM migration (C.1) is physically done — HA and
-`vpn.arnie-karen` are on pve1.
+`vpn.parents` are on pve1.
 
 ## Sub-plan C.1 — Inventory verification (physical migration done)
 
 VMs are already on pve1. Once Tailscale is restored:
-- `ansible -m ping vpn.arnie-karen` from `client_parents`.
+- `ansible -m ping vpn.parents` from the `home` inventory.
 - HA web UI reachable; integrations and devices online.
-- Re-run `proxmox_vms_add.yaml --check` to confirm no-ops on `vpn.arnie-karen`.
+- Re-run `proxmox_vms_add.yaml --check` to confirm no-ops on `vpn.parents`.
 
 **`ha` host_vars:** Assume HAOS (no `ha*.yaml` in home's inventory confirms this).
 Do not put `ha` in `proxmox_vms/hosts.yaml` or the `proxmox_vms` group. Declare
@@ -374,7 +254,7 @@ ansible-playbook playbooks/hosts_configure.yaml --limit=frigate
 ansible-playbook playbooks/docker_compose.yaml --limit=frigate
 ```
 
-Run `proxmox_vms_add.yaml --check` first to confirm no-ops on `vpn.arnie-karen`.
+Run `proxmox_vms_add.yaml --check` first to confirm no-ops on `vpn.parents`.
 
 ### Verification
 

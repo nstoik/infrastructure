@@ -18,7 +18,8 @@
     ansible_host_key_checking: false
     ansible_ssh_common_args: '-o UserKnownHostsFile=/dev/null'
     ansible_user: root
-    ansible_ssh_pass: "{{ secret_user_password }}"
+    # Per-host override for nodes whose root password differs from the inventory default
+    ansible_ssh_pass: "{{ proxmox_root_password | default(secret_user_password) }}"
   tags:
     - proxmox
     - proxmox.pbs

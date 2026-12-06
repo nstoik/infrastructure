@@ -1,8 +1,11 @@
 ---
 # Host variables for pve2.internal.arniekaren.ca (shop)
-# Not yet installed — physical setup required before Ansible can run against this host.
 
 ansible_host: 10.200.1.5
+
+# pve2's root password differs from secret_user_password (which pve1 uses).
+# Used by the root bootstrap play in pve_hosts.yaml.
+proxmox_root_password: "{{ secret_pve2_root_password }}"
 
 # neofetch removed from Debian 13 (Trixie) / Proxmox 9 repos
 base_packages:
