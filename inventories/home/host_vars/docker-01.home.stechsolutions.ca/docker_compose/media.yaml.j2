@@ -110,6 +110,34 @@ services:
       - "homepage.siteMonitor=https://wrapperr.home.stechsolutions.ca/wrapperr"
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/aunefyren/wrapperr/releases"
+  rewindarr:
+    image: ghcr.io/raunot/rewindarr:5.19.0
+    networks:
+      - traefik
+    container_name: rewindarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=America/Edmonton
+      - NEXT_PUBLIC_SITE_URL=https://rewindarr.home.stechsolutions.ca
+    volumes:
+      - /home/{{ default_user }}/docker_mounts/media/rewindarr:/app/config
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.rewindarr.rule=Host(`rewindarr.home.stechsolutions.ca`)"
+      - "traefik.http.services.rewindarr.loadbalancer.server.port=8383"
+      - "traefik.http.routers.rewindarr.entrypoints=websecure"
+      - "traefik.http.routers.rewindarr.tls.certresolver=letsencrypt"
+      - "homepage.group=Media Playback"
+      - "homepage.name=Rewindarr"
+      - "homepage.description=Plex stats and yearly Rewind"
+      - "homepage.icon=plex-rewind.png"
+      - "homepage.href=https://rewindarr.home.stechsolutions.ca"
+      - "homepage.siteMonitor=https://rewindarr.home.stechsolutions.ca/api/status"
+      - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
+      - "wud.link.template=https://github.com/RaunoT/rewindarr/releases"
   ombi:
     image: linuxserver/ombi:4.53.10
     networks:

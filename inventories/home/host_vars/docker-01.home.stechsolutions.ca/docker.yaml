@@ -47,6 +47,10 @@ docker_mounts_subfolders:
     dest: /home/{{ default_user }}/docker_mounts/media/wrapperr
     mode: '0775'
     container_name: wrapperr
+  - name: media_rewindarr
+    dest: /home/{{ default_user }}/docker_mounts/media/rewindarr
+    mode: '0775'
+    container_name: rewindarr
   - name: media_ombi
     dest: /home/{{ default_user }}/docker_mounts/media/ombi
     mode: '0775'
