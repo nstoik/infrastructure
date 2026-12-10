@@ -9,6 +9,16 @@ services:
       - tdarr_network
     container_name: tdarr_node
     gpus: all
+    # Pass the NVIDIA device nodes explicitly (same as Plex, see media.yaml.j2).
+    # Without this, a host `systemctl daemon-reload` (eg. from unattended-upgrades)
+    # drops the container's GPU access ("Failed to initialize NVML: Unknown Error")
+    # until the container restarts.
+    devices:
+        - /dev/nvidia0:/dev/nvidia0
+        - /dev/nvidiactl:/dev/nvidiactl
+        - /dev/nvidia-modeset:/dev/nvidia-modeset
+        - /dev/nvidia-uvm:/dev/nvidia-uvm
+        - /dev/nvidia-uvm-tools:/dev/nvidia-uvm-tools
     environment:
         - TZ=America/Edmonton
         - PUID=1000
