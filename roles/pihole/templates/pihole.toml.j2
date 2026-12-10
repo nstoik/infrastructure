@@ -27,6 +27,10 @@
 {% endfor %}
   ]
 
+[dns.rateLimit]
+  count = {{ pihole_dns_rate_limit_count }}
+  interval = {{ pihole_dns_rate_limit_interval }}
+
 [webserver]
     domain = "{{ pihole_webserver_domain }}"
 

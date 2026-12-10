@@ -16,6 +16,14 @@ pihole_1_server_cidr: 10.10.1.0/24
 pihole_2_server_target: 10.10.5.1
 pihole_2_server_cidr: 10.10.5.0/24
 
+# Per-client DNS rate limit (queries per interval, in seconds). Pi-hole's
+# default of 1000/60s is too low for docker-01: every container shares the
+# host's IP, so restarting them all at once trips the limit. Pi-hole then
+# answers REFUSED, the refusals aren't cached, and retries keep the limit
+# tripped. Set count to 0 to disable.
+pihole_dns_rate_limit_count: 10000
+pihole_dns_rate_limit_interval: 60
+
 pihole_acme_repo: https://github.com/acmesh-official/acme.sh.git
 pihole_acme_repo_dest: /root/acme_sh_repo
 pihole_acme_home: /root/.acme.sh
