@@ -13,6 +13,12 @@ entryPoints:
           scheme: https
   websecure:
     address: ":443"
+    # Public traffic from docker-cloud-01 arrives through the Tailscale subnet
+    # router on the vpn host, which rewrites the source address to its own.
+    # Trust its X-Forwarded-* headers so apps see the real visitor address.
+    forwardedHeaders:
+      trustedIPs:
+        - "10.10.5.28/32"
   metrics:
     address: ":8081"
 
