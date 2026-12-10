@@ -19,6 +19,16 @@ http:
         certResolver: letsencrypt
       middlewares:
         - ombi-headers
+    # Rewindarr has no base-path setting, so it gets its own hostname.
+    rewindarr-router:
+      rule: Host(`rewind.stechsolutions.ca`)
+      entryPoints:
+        - websecure
+      service: rewindarr-service
+      tls:
+        certResolver: letsencrypt
+      middlewares:
+        - rewindarr-headers
 
   services:
     wrapperr-service:
@@ -29,6 +39,10 @@ http:
       loadBalancer:
         servers:
           - url: https://ombi.home.stechsolutions.ca/ombi
+    rewindarr-service:
+      loadBalancer:
+        servers:
+          - url: https://rewindarr.home.stechsolutions.ca
 
   middlewares:
     wrapperr-headers:
@@ -39,3 +53,7 @@ http:
       headers:
         customRequestHeaders:
           Host: ombi.home.stechsolutions.ca
+    rewindarr-headers:
+      headers:
+        customRequestHeaders:
+          Host: rewindarr.home.stechsolutions.ca

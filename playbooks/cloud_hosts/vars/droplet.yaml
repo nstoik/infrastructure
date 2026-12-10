@@ -64,3 +64,8 @@ cloud_droplets:
         record: 'media'
         proxied: false
         state: 'present'
+      - name: 'docker-cloud-01'
+        zone: 'stechsolutions.ca'
+        record: 'rewind'
+        proxied: false
+        state: 'present'
