@@ -119,8 +119,9 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=America/Edmonton
-      # Public URL (via docker-cloud-01): Plex sign-in redirects back here.
-      - NEXT_PUBLIC_SITE_URL=https://rewind.stechsolutions.ca
+      # Internal URL for the local trial; switch to https://rewind.stechsolutions.ca
+      # if Rewindarr goes public. Plex sign-in redirects back here.
+      - NEXT_PUBLIC_SITE_URL=https://rewindarr.home.stechsolutions.ca
     volumes:
       - /home/{{ default_user }}/docker_mounts/media/rewindarr:/app/config
     restart: unless-stopped
