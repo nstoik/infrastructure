@@ -45,6 +45,17 @@
         proxmox_ip: "{{ hostvars[item].network.ip }}"
       loop: "{{ groups['proxmox_vms'] }}"
 
+    # Create appliance VMs (eg. Home Assistant OS) from prebuilt images
+    - name: Run the proxmox role to create appliance VMs
+      ansible.builtin.include_role:
+        name: proxmox
+        tasks_from: create_appliance_vm
+      vars:
+        proxmox_appliance_vm: "{{ item }}"
+      loop: "{{ proxmox_appliance_vms | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+
     # Create the containers
     - name: Run the proxmox role to create containers
       ansible.builtin.include_role:

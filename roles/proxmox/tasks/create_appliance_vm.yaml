@@ -1,0 +1,89 @@
+---
+# Create a VM from a prebuilt disk image (eg. Home Assistant OS) instead of
+# cloning the cloud-init template. Appliance images have no cloud-init or SSH,
+# so the VM is created once, started, and then managed from its own UI.
+# Skipped if the VM already exists.
+
+# Required inputs:
+#  proxmox_appliance_vm: an entry from proxmox_appliance_vms
+
+- name: Check if the appliance VM exists
+  ansible.builtin.stat:
+    path: /etc/pve/qemu-server/{{ proxmox_appliance_vm.id }}.conf
+  register: proxmox_appliance_vm_config
+  become: true
+  tags:
+    - proxmox
+    - proxmox.vm
+    - proxmox.vm.create
+
+- name: Create the appliance VM
+  when:
+    not proxmox_appliance_vm_config.stat.exists and
+    proxmox_appliance_vm.proxmox_node == inventory_hostname
+  vars:
+    # Decompressed image path (the download is <image>.xz)
+    proxmox_appliance_img: >-
+      {{ proxmox_iso_path }}/{{ proxmox_appliance_vm.image_url | basename | regex_replace('\.xz$', '') }}
+  tags:
+    - proxmox
+    - proxmox.vm
+    - proxmox.vm.create
+  block:
+    - name: Download the appliance image
+      ansible.builtin.get_url:
+        url: "{{ proxmox_appliance_vm.image_url }}"
+        dest: "{{ proxmox_appliance_img }}.xz"
+        mode: '0644'
+        timeout: 60
+      become: true
+
+    - name: Decompress the appliance image
+      ansible.builtin.command:
+        cmd: unxz --keep --force {{ proxmox_appliance_img }}.xz
+        creates: "{{ proxmox_appliance_img }}"
+      become: true
+
+    # UEFI (OVMF, q35) without pre-enrolled Secure Boot keys, as Home
+    # Assistant OS requires. The disk is imported straight from the image.
+    - name: Create the VM
+      ansible.builtin.command:
+        cmd: >
+          qm create {{ proxmox_appliance_vm.id }}
+          --name {{ proxmox_appliance_vm.name }}
+          --machine q35
+          --bios ovmf
+          --efidisk0 {{ proxmox_import_storage }}:1,efitype=4m,pre-enrolled-keys=0
+          --cpu host
+          --cores {{ proxmox_appliance_vm.cores }}
+          --memory {{ proxmox_appliance_vm.memory }}
+          --net0 {{ proxmox_appliance_vm.net0 }}
+          --scsihw virtio-scsi-pci
+          --scsi0 {{ proxmox_import_storage }}:0,import-from={{ proxmox_appliance_img }},discard=on,ssd=1
+          --boot order=scsi0
+          --agent enabled=1
+          --ostype l26
+          --onboot {{ proxmox_appliance_vm.start_onboot | int }}
+      become: true
+      changed_when: true
+
+    - name: Resize the disk
+      ansible.builtin.command:
+        cmd: qm disk resize {{ proxmox_appliance_vm.id }} scsi0 {{ proxmox_appliance_vm.disk_size }}
+      become: true
+      changed_when: true
+
+    - name: Remove the downloaded image files
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ proxmox_appliance_img }}"
+        - "{{ proxmox_appliance_img }}.xz"
+      become: true
+
+    - name: Start the VM
+      ansible.builtin.command:
+        cmd: qm start {{ proxmox_appliance_vm.id }}
+      become: true
+      changed_when: true
