@@ -54,6 +54,26 @@ scrutiny_collector_install: true
 # Default to false, but set to true on the host_vars files of the hosts that have a UPS
 proxmox_nut_configure: false
 
+# Appliance VMs: built from a prebuilt disk image rather than the cloud-init
+# template. They have no SSH, so they aren't Ansible hosts. Created (once) by
+# playbooks/proxmox/proxmox_vms_add.yaml. VM ids must not clash with
+# inventories/home/proxmox_vms/.
+proxmox_appliance_vms:
+  - name: homeassistant
+    id: 356
+    proxmox_node: "{{ groups['proxmox_nodes'][0] }}"
+    # Only used for the first install; Home Assistant OS updates itself
+    # afterwards. (18.5 shipped Raspberry Pi images only.)
+    image_url: "https://github.com/home-assistant/operating-system/releases/download/18.4/haos_ova-18.4.qcow2.xz"
+    cores: 2
+    memory: 4096
+    disk_size: 64G
+    # vmbr1 is the home LAN (10.10.1.0/24), where the smart home devices are,
+    # so discovery (mDNS/SSDP) works. Fixed MAC (02:00 + 10.10.1.51 in hex)
+    # for a DHCP reservation of 10.10.1.51.
+    net0: "virtio=02:00:0A:0A:01:33,bridge=vmbr1"
+    start_onboot: true
+
 # Proxmox cloud images
 # state: present, absent, recreate
 proxmox_cloud_imgs:

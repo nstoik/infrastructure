@@ -11,7 +11,7 @@ ansible_ssh_pass: "{{ secret_become_pass }}"
 pihole_dns_entries:
   - domain: "pihole-1.home.stechsolutions.ca"
     ip: 10.10.1.11
-  - domain: "hassio.home.stechsolutions.ca"
+  - domain: "homeassistant.home.stechsolutions.ca"
     ip: 10.10.1.51
   - domain: "pi4-dev.home.stechsolutions.ca"
     ip: 10.10.1.179
