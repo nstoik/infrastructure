@@ -4,6 +4,7 @@ This repository supports multiple independent inventory sets, each managing diff
 - `home` - Home lab and local StechSolutions infrastructure (default)
 - `workstations` - Personal desktops and laptops (WSL and native Linux)
 - `client_welca` - Client site infrastructure (Proxmox host on remote site)
+- `client_parents` - Parents' site infrastructure (two Proxmox nodes, Frigate NVR, PBS)
 
 Each inventory has its own:
 - Inventory files (`inventory.yaml`, `group_vars/`, `host_vars/`)
