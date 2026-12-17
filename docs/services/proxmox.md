@@ -107,16 +107,17 @@ To only add a specific VM or container, run the following command. The `pihole` 
 ```
 
 ### Appliance VMs (Home Assistant OS)
-Some VMs boot from a prebuilt image rather than the cloud-init template. Home Assistant OS is one: it has no cloud-init or SSH, so it isn't an Ansible host. These VMs are listed in `proxmox_appliance_vms` in `inventories/home/group_vars/proxmox_nodes.yaml`, and `proxmox_vms_add.yaml` creates and starts each one if it doesn't exist yet. After that, the VM is managed from its own UI. Changing an entry later doesn't change an existing VM.
+Some VMs boot from a prebuilt image rather than the cloud-init template. Home Assistant OS is one: it has no cloud-init or SSH, so it isn't an Ansible host. These VMs are listed in `proxmox_appliance_vms` in `inventories/home/group_vars/proxmox_nodes.yaml`, and `proxmox_vms_add.yaml` creates and starts each one if it doesn't exist yet.
 
 ```bash
     ansible-playbook playbooks/proxmox/proxmox_vms_add.yaml --limit=pihole:proxmox_nodes
 ```
 
-Home Assistant post-install steps:
-- The VM gets its address by DHCP. Add a DHCP reservation in the router for MAC `02:00:0A:0A:01:33` → `10.10.1.51` (or set a static address in Home Assistant under Settings → System → Network).
-- Open `http://homeassistant.home.stechsolutions.ca:8123` and complete onboarding. First boot takes a few minutes.
-- USB radios (Zigbee, Z-Wave, Thread) are passed through by USB ID: `qm set 356 --usb0 host=<vendor>:<product>`. Proxmox's daily backup job already covers the VM (`all: true`).
+The static address (`network`) is set before first boot. The playbook writes a NetworkManager profile to `CONFIG/network/` on the image's boot partition, and Home Assistant OS imports it on boot and deletes the folder. It only applies when the VM is created: later changes to `network` don't change an existing VM. Keep the address outside the router's DHCP range. The playbook waits until Home Assistant answers on that address.
+
+USB devices (Zigbee, Z-Wave, Thread radios) go in the entry's `usb` list and are applied on every run, without a restart. Find the ID with `lsusb` on the node and add `host=<vendor>:<product>`, or `host=<bus>-<port>` when two devices share an ID (common with Zigbee sticks).
+
+After creation, open `http://homeassistant.home.stechsolutions.ca:8123` and complete onboarding. First boot takes a few minutes. Proxmox's daily backup job already covers the VM (`all: true`).
 
 ### Adding VM disks and PCI devices
 To add virtual and passthrough disks, or PCI devices, on the VMs, update the VM configuration as required and run the following command. This runs against all the hosts in the `proxmox_nodes` group. Currently only VMs are supported, not containers with disks.

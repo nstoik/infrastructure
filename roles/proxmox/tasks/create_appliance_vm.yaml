@@ -1,8 +1,14 @@
 ---
-# Create a VM from a prebuilt disk image (eg. Home Assistant OS) instead of
-# cloning the cloud-init template. Appliance images have no cloud-init or SSH,
-# so the VM is created once, started, and then managed from its own UI.
-# Skipped if the VM already exists.
+# Create a VM from a prebuilt Home Assistant OS disk image instead of cloning
+# the cloud-init template. The image has no cloud-init or SSH, so it isn't an
+# Ansible host. Creation is skipped if the VM already exists; USB passthrough
+# is applied on every run.
+#
+# The static address is set before first boot: a NetworkManager profile is
+# written to CONFIG/network/ on the image's boot partition (hassos-boot).
+# Home Assistant OS imports it on boot (haos-config) and then deletes the
+# folder, so the address is only set at creation. This needs block storage
+# with kernel partition scanning (eg. ZFS), so the partition can be mounted.
 
 # Required inputs:
 #  proxmox_appliance_vm: an entry from proxmox_appliance_vms
@@ -84,8 +90,99 @@
         loop_var: proxmox_appliance_img_file
       become: true
 
+    # Find the boot partition by its label rather than assuming a number
+    - name: Find the boot partition
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          udevadm settle
+          disk=$(qm config {{ proxmox_appliance_vm.id }} | awk '/^scsi0:/ { split($2, a, ","); print a[1] }')
+          lsblk -rno PATH,LABEL "$(pvesm path "$disk")" | awk '$2 == "hassos-boot" { print $1 }'
+        executable: /bin/bash
+      register: proxmox_appliance_boot_part
+      become: true
+      changed_when: false
+      failed_when: proxmox_appliance_boot_part.stdout_lines | length != 1
+
+    - name: Create a mount point for the boot partition
+      ansible.builtin.tempfile:
+        state: directory
+        suffix: haos-boot
+      register: proxmox_appliance_boot_mnt
+      become: true
+
+    - name: Write the network profile to the boot partition
+      become: true
+      block:
+        - name: Mount the boot partition
+          ansible.posix.mount:
+            src: "{{ proxmox_appliance_boot_part.stdout }}"
+            path: "{{ proxmox_appliance_boot_mnt.path }}"
+            fstype: vfat
+            state: ephemeral
+
+        - name: Create the CONFIG/network folder
+          ansible.builtin.file:
+            path: "{{ proxmox_appliance_boot_mnt.path }}/CONFIG/network"
+            state: directory
+            mode: '0755'
+
+        - name: Write the static network profile
+          ansible.builtin.template:
+            src: haos-network.nmconnection.j2
+            dest: "{{ proxmox_appliance_boot_mnt.path }}/CONFIG/network/{{ proxmox_appliance_vm.name }}"
+            mode: '0600'
+      always:
+        - name: Unmount the boot partition
+          ansible.posix.mount:
+            path: "{{ proxmox_appliance_boot_mnt.path }}"
+            state: unmounted
+
+        - name: Remove the mount point
+          ansible.builtin.file:
+            path: "{{ proxmox_appliance_boot_mnt.path }}"
+            state: absent
+
     - name: Start the VM
       ansible.builtin.command:
         cmd: qm start {{ proxmox_appliance_vm.id }}
+      become: true
+      changed_when: true
+
+    # Home Assistant answering on its static address means the profile was
+    # imported. First boot can take several minutes.
+    - name: Wait for Home Assistant on its static address
+      ansible.builtin.wait_for:
+        host: "{{ proxmox_appliance_vm.network.ip }}"
+        port: 8123
+        timeout: 900
+
+# USB devices: host=<vendor>:<product>, or host=<bus>-<port> when two devices
+# share an ID. Proxmox hotplugs USB, so a running VM needs no restart.
+- name: Pass USB devices through to the appliance VM
+  when:
+    proxmox_appliance_vm.proxmox_node == inventory_hostname and
+    proxmox_appliance_vm.usb | default([]) | length > 0
+  tags:
+    - proxmox
+    - proxmox.vm
+  block:
+    - name: Read the appliance VM config
+      ansible.builtin.command:
+        cmd: qm config {{ proxmox_appliance_vm.id }}
+      register: proxmox_appliance_vm_qm_config
+      become: true
+      changed_when: false
+
+    - name: Set the USB devices
+      ansible.builtin.command:
+        cmd: qm set {{ proxmox_appliance_vm.id }} --usb{{ proxmox_appliance_usb_index }} {{ proxmox_appliance_usb }}
+      loop: "{{ proxmox_appliance_vm.usb }}"
+      loop_control:
+        loop_var: proxmox_appliance_usb
+        index_var: proxmox_appliance_usb_index
+      when: >-
+        ('usb' ~ proxmox_appliance_usb_index ~ ': ' ~ proxmox_appliance_usb)
+        not in proxmox_appliance_vm_qm_config.stdout_lines
       become: true
       changed_when: true

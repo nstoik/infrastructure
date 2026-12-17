@@ -69,9 +69,21 @@ proxmox_appliance_vms:
     memory: 4096
     disk_size: 64G
     # vmbr1 is the home LAN (10.10.1.0/24), where the smart home devices are,
-    # so discovery (mDNS/SSDP) works. Fixed MAC (02:00 + 10.10.1.51 in hex)
-    # for a DHCP reservation of 10.10.1.51.
-    net0: "virtio=02:00:0A:0A:01:33,bridge=vmbr1"
+    # so discovery (mDNS/SSDP) works. Fixed MAC: 02:00 + the IP in hex.
+    net0: "virtio=02:00:0A:0A:01:1D,bridge=vmbr1"
+    # Static address, written into the image before first boot. Keep it
+    # outside the router's DHCP range. Only applied when the VM is created.
+    network:
+      ip: 10.10.1.29
+      prefix: 24
+      gateway: 10.10.1.1
+      nameservers:
+        - 10.10.1.11
+        - 10.10.5.11
+    # USB passthrough (Zigbee/Z-Wave/Thread radios), applied on every run:
+    # host=<vendor>:<product> from lsusb on the node, or host=<bus>-<port>
+    # when two devices share an ID. Example: - host=10c4:ea60
+    usb: []
     start_onboot: true
 
 # Proxmox cloud images

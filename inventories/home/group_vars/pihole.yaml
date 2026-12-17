@@ -12,7 +12,7 @@ pihole_dns_entries:
   - domain: "pihole-1.home.stechsolutions.ca"
     ip: 10.10.1.11
   - domain: "homeassistant.home.stechsolutions.ca"
-    ip: 10.10.1.51
+    ip: 10.10.1.29
   - domain: "pi4-dev.home.stechsolutions.ca"
     ip: 10.10.1.179
   - domain: "mainsail.home.stechsolutions.ca"
