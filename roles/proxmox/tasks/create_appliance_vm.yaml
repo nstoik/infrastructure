@@ -179,11 +179,12 @@
       changed_when: true
 
     # Home Assistant answering on its static address means the profile was
-    # used. First boot can take several minutes.
+    # used. Wait on its own port, not 8123: the Supervisor's setup page answers
+    # there while Core is still installing. First boot can take a few minutes.
     - name: Wait for Home Assistant on its static address
       ansible.builtin.wait_for:
         host: "{{ proxmox_appliance_vm.network.ip }}"
-        port: 8123
+        port: "{{ proxmox_appliance_vm.http_port }}"
         timeout: 900
 
 # USB devices: host=<vendor>:<product>, or host=<bus>-<port> when two devices

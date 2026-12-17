@@ -82,6 +82,10 @@ proxmox_appliance_vms:
         - 10.10.1.11
         - 10.10.5.11
     ssh_keys: "{{ secret_ssh_keys[default_user] }}"
+    # Home Assistant's web port. Under the Supervisor it defaults to 80 (since
+    # 2026; older installs kept 8123), and it's set in the UI under
+    # Settings > System > Network, not in YAML.
+    http_port: 80
     # USB passthrough (Zigbee/Z-Wave/Thread radios), applied on every run:
     # host=<vendor>:<product> from lsusb on the node, or host=<bus>-<port>
     # when two devices share an ID. Example: - host=10c4:ea60
