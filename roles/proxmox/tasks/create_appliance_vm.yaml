@@ -49,7 +49,7 @@
 
     - name: Decompress the appliance image
       ansible.builtin.command:
-        cmd: unxz --keep --force {{ proxmox_appliance_img }}.xz
+        cmd: unxz --force {{ proxmox_appliance_img }}.xz
         creates: "{{ proxmox_appliance_img }}"
       become: true
 
@@ -88,6 +88,7 @@
         state: absent
       loop:
         - "{{ proxmox_appliance_img }}"
+        # Only left behind if the decompress was interrupted
         - "{{ proxmox_appliance_img }}.xz"
       loop_control:
         loop_var: proxmox_appliance_img_file
@@ -187,8 +188,7 @@
         port: "{{ proxmox_appliance_vm.http_port }}"
         timeout: 900
 
-# USB devices: host=<vendor>:<product>, or host=<bus>-<port> when two devices
-# share an ID. Proxmox hotplugs USB, so a running VM needs no restart.
+# Proxmox hotplugs USB, so a running VM needs no restart.
 - name: Pass USB devices through to the appliance VM
   when:
     proxmox_appliance_vm.proxmox_node == inventory_hostname and
