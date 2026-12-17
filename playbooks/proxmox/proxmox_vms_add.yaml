@@ -50,11 +50,10 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: create_appliance_vm
-      vars:
-        proxmox_appliance_vm: "{{ item }}"
       loop: "{{ proxmox_appliance_vms | default([]) }}"
       loop_control:
-        label: "{{ item.name }}"
+        loop_var: proxmox_appliance_vm
+        label: "{{ proxmox_appliance_vm.name }}"
 
     # Create the containers
     - name: Run the proxmox role to create containers

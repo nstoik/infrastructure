@@ -75,11 +75,13 @@
 
     - name: Remove the downloaded image files
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: "{{ proxmox_appliance_img_file }}"
         state: absent
       loop:
         - "{{ proxmox_appliance_img }}"
         - "{{ proxmox_appliance_img }}.xz"
+      loop_control:
+        loop_var: proxmox_appliance_img_file
       become: true
 
     - name: Start the VM
