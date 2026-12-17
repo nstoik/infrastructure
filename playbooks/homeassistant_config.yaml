@@ -1,132 +1,126 @@
 ---
-# Deploy the Home Assistant config repo (nstoik/homeassistant-config) to the
-# Home Assistant OS VM.
+# Set up Home Assistant on the Home Assistant OS VM, then deploy the config
+# repo (nstoik/homeassistant-config) to it. Settings: playbooks/vars/homeassistant.yaml.
 #
 # Home Assistant OS has no Python, so it isn't an Ansible host: this runs on
-# the controller. It clones the config repo, builds secrets.yaml from the
-# vault, and copies the bundle to the VM over SSH (root, port 22222, the keys
-# from proxmox_appliance_vms). files/homeassistant/apply_config.sh then swaps
-# in the changed files, runs `ha core check` (restoring the previous files if
-# it fails), and reports whether a reload or a restart is needed.
+# the controller and reaches the VM over SSH (root, port 22222, the keys from
+# proxmox_appliance_vms).
 #
-# Reloads use the REST API and need secret_homeassistant_api_token (a
-# long-lived access token) in the vault; without it, a restart is used.
+# Setup (tag homeassistant.setup) runs files/homeassistant/setup.py inside the
+# Home Assistant container. On a fresh install it creates the owner account
+# (onboarding) with the password from the vault; after that it logs in as the
+# owner. It then applies the general settings and analytics choices, and
+# trusts the Traefik proxy (HTTP settings, which Home Assistant keeps out of
+# YAML: the first time, that restarts Home Assistant on trial and confirms the
+# new settings once it's back). Every part is skipped when already in place.
+#
+# Config (tag homeassistant.config) clones the config repo, builds
+# secrets.yaml from the vault, and copies the bundle to the VM.
+# files/homeassistant/apply_config.sh then swaps in the changed files, runs
+# `ha core check` (restoring the previous files if it fails), and reports
+# whether a reload or a restart is needed.
 #
 #   ansible-playbook playbooks/homeassistant_config.yaml
 
-- name: Deploy the Home Assistant configuration
+- name: Set up and configure Home Assistant
   hosts: localhost
   connection: local
   gather_facts: false
   tags:
     - homeassistant
-  vars:
-    homeassistant_vm: >-
-      {{ hostvars[groups['proxmox_nodes'][0]].proxmox_appliance_vms
-         | selectattr('name', 'equalto', 'homeassistant') | first }}
-    homeassistant_config_repo: git@github.com:nstoik/homeassistant-config.git
-    homeassistant_config_version: main
-    # Home Assistant's config dir on the OS (/config in its container)
-    homeassistant_config_dir: /mnt/data/supervisor/homeassistant
-    # The paths the deploy owns; keep in step with files/homeassistant/apply_config.sh
-    homeassistant_managed_paths:
-      - configuration.yaml
-      - secrets.yaml
-      - automations
-      - scripts
-      - packages
-      - dashboards
-      - themes
-    homeassistant_secrets: "{{ secret_homeassistant_secrets | default({}) }}"
-    homeassistant_api_token: "{{ secret_homeassistant_api_token | default('') }}"
-    homeassistant_url: http://{{ homeassistant_vm.network.ip }}:{{ homeassistant_vm.http_port }}
-    homeassistant_ssh: >-
-      ssh -p 22222 -o BatchMode=yes -o StrictHostKeyChecking=accept-new
-      root@{{ homeassistant_vm.network.ip }}
+  vars_files:
+    - vars/homeassistant.yaml
 
   tasks:
-    - name: Create a build directory
-      ansible.builtin.tempfile:
-        state: directory
-        suffix: homeassistant-config
-      register: homeassistant_build
+    - name: Set up Home Assistant
+      ansible.builtin.include_tasks:
+        file: tasks/homeassistant_api.yaml
+        apply:
+          tags:
+            - homeassistant.setup
+      vars:
+        homeassistant_api_action: setup
+      tags:
+        - homeassistant.setup
 
-    - name: Build and apply the configuration
+    - name: Deploy the config repo
+      tags:
+        - homeassistant.config
       block:
-        - name: Clone the config repo
-          ansible.builtin.git:
-            repo: "{{ homeassistant_config_repo }}"
-            dest: "{{ homeassistant_build.path }}/config"
-            version: "{{ homeassistant_config_version }}"
-            depth: 1
+        - name: Create a build directory
+          ansible.builtin.tempfile:
+            state: directory
+            suffix: homeassistant-config
+          register: homeassistant_build
 
-        - name: Build secrets.yaml from the vault
-          ansible.builtin.copy:
-            content: |
-              # Built from secret_homeassistant_secrets in the Ansible vault by
-              # playbooks/homeassistant_config.yaml. Don't edit on the VM.
-              {{ homeassistant_secrets | to_nice_yaml(indent=2) }}
-            dest: "{{ homeassistant_build.path }}/config/secrets.yaml"
-            mode: '0600'
-          no_log: true
-          diff: false
+        - name: Build and apply the configuration
+          block:
+            - name: Clone the config repo
+              ansible.builtin.git:
+                repo: "{{ homeassistant_config_repo }}"
+                dest: "{{ homeassistant_build.path }}/config"
+                version: "{{ homeassistant_config_version }}"
+                depth: 1
 
-        # Only the paths apply_config.sh manages, so repo-only files (README,
-        # .gitignore, the secrets example) stay off the VM
-        - name: Bundle the configuration
-          community.general.archive:
-            path: "{{ homeassistant_managed_paths | map('regex_replace', '^', homeassistant_build.path ~ '/config/') | list }}"
-            dest: "{{ homeassistant_build.path }}/config.tar.gz"
-            format: gz
-            mode: '0600'
+            - name: Build secrets.yaml from the vault
+              ansible.builtin.copy:
+                content: |
+                  # Built from secret_homeassistant_secrets in the Ansible vault by
+                  # playbooks/homeassistant_config.yaml. Don't edit on the VM.
+                  {{ homeassistant_secrets | to_nice_yaml(indent=2) }}
+                dest: "{{ homeassistant_build.path }}/config/secrets.yaml"
+                mode: '0600'
+              no_log: true
+              diff: false
 
-        - name: Copy the bundle to the VM
-          ansible.builtin.shell:
-            cmd: >-
-              {{ homeassistant_ssh }} 'umask 077; cat > /tmp/homeassistant-config.tar.gz'
-              < {{ homeassistant_build.path }}/config.tar.gz
-          changed_when: false
+            # Only the paths apply_config.sh manages, so repo-only files (README,
+            # .gitignore, the secrets example) stay off the VM
+            - name: Bundle the configuration
+              community.general.archive:
+                path: "{{ homeassistant_managed_paths | map('regex_replace', '^', homeassistant_build.path ~ '/config/') | list }}"
+                dest: "{{ homeassistant_build.path }}/config.tar.gz"
+                format: gz
+                mode: '0600'
 
-        - name: Apply the configuration and check it
-          ansible.builtin.shell:
-            cmd: >-
-              {{ homeassistant_ssh }}
-              sh -s -- {{ homeassistant_config_dir }} /tmp/homeassistant-config.tar.gz
-              < {{ playbook_dir }}/../files/homeassistant/apply_config.sh
-          register: homeassistant_apply
-          changed_when: "'RESULT=unchanged' not in homeassistant_apply.stdout"
+            - name: Copy the bundle to the VM
+              ansible.builtin.shell:
+                cmd: >-
+                  {{ homeassistant_ssh }} 'umask 077; cat > /tmp/homeassistant-config.tar.gz'
+                  < {{ homeassistant_build.path }}/config.tar.gz
+              changed_when: false
 
-        - name: Reload the YAML configuration
-          ansible.builtin.uri:
-            url: "{{ homeassistant_url }}/api/services/homeassistant/reload_all"
-            method: POST
-            headers:
-              Authorization: "Bearer {{ homeassistant_api_token }}"
-            body_format: json
-            body: {}
-          when:
-            - "'RESULT=reload' in homeassistant_apply.stdout"
-            - homeassistant_api_token | length > 0
-          changed_when: true
+            - name: Apply the configuration and check it
+              ansible.builtin.shell:
+                cmd: >-
+                  {{ homeassistant_ssh }}
+                  sh -s -- {{ homeassistant_config_dir }} /tmp/homeassistant-config.tar.gz
+                  < {{ playbook_dir }}/../files/homeassistant/apply_config.sh
+              register: homeassistant_apply
+              changed_when: "'RESULT=unchanged' not in homeassistant_apply.stdout"
 
-        - name: Restart Home Assistant
-          ansible.builtin.command:
-            cmd: "{{ homeassistant_ssh }} ha core restart"
-          when: >-
-            'RESULT=restart' in homeassistant_apply.stdout or
-            ('RESULT=reload' in homeassistant_apply.stdout and homeassistant_api_token | length == 0)
-          changed_when: true
+            - name: Reload the YAML configuration
+              ansible.builtin.include_tasks:
+                file: tasks/homeassistant_api.yaml
+              vars:
+                homeassistant_api_action: reload
+              when: "'RESULT=reload' in homeassistant_apply.stdout"
 
-        - name: Wait for Home Assistant to answer
-          ansible.builtin.uri:
-            url: "{{ homeassistant_url }}/manifest.json"
-          register: homeassistant_up
-          until: homeassistant_up.status == 200
-          retries: 30
-          delay: 10
-          when: "'RESULT=unchanged' not in homeassistant_apply.stdout"
-      always:
-        - name: Remove the build directory
-          ansible.builtin.file:
-            path: "{{ homeassistant_build.path }}"
-            state: absent
+            - name: Restart Home Assistant
+              ansible.builtin.command:
+                argv: "{{ homeassistant_ssh_args + ['ha', 'core', 'restart'] }}"
+              when: "'RESULT=restart' in homeassistant_apply.stdout"
+              changed_when: true
+
+            - name: Wait for Home Assistant to answer
+              ansible.builtin.uri:
+                url: http://{{ homeassistant_vm.network.ip }}:{{ homeassistant_vm.http_port }}/manifest.json
+              register: homeassistant_up
+              until: homeassistant_up.status == 200
+              retries: 30
+              delay: 10
+              when: "'RESULT=restart' in homeassistant_apply.stdout"
+          always:
+            - name: Remove the build directory
+              ansible.builtin.file:
+                path: "{{ homeassistant_build.path }}"
+                state: absent

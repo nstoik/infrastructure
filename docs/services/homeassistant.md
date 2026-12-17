@@ -9,6 +9,16 @@ Home Assistant OS runs as VM 356 on pve3; see the "Appliance VMs" section of [pr
 | OS root SSH (keys only) | `ssh -p 22222 root@homeassistant.home.stechsolutions.ca` |
 | Config repo | [nstoik/homeassistant-config](https://github.com/nstoik/homeassistant-config) (private) |
 
+## Initial setup
+
+`playbooks/homeassistant_config.yaml` sets Home Assistant up first (tag `homeassistant.setup`), then deploys the config repo (tag `homeassistant.config`). The setup runs `files/homeassistant/setup.py` inside the Home Assistant container, through its own APIs, and only changes what differs, so reruns change nothing:
+
+1. **Owner account:** on a fresh install it does the onboarding, creating the owner from `homeassistant_owner` (`playbooks/vars/homeassistant.yaml`) with `secret_homeassistant_owner_password`. Once onboarded, it logs in as the owner instead, so the vault password must stay the owner's real password.
+2. **General settings and analytics:** name, time zone, country, currency, units and language from `homeassistant_core_config`, plus the home location from `secret_homeassistant_location` if set; analytics from `homeassistant_analytics`.
+3. **Reverse proxy:** turns on X-Forwarded-For and trusts `homeassistant_http.trusted_proxies` (see [HTTPS and the reverse proxy](#https-and-the-reverse-proxy)).
+
+It logs out (revokes its login) before exiting, so no long-lived token is needed or left behind. Integrations, devices and users beyond the owner are still set up in the UI.
+
 ## Configuration from git
 
 Automations, scripts, packages and dashboards live in the config repo. Deploy them with:
@@ -21,7 +31,7 @@ Home Assistant OS has no Python, so the playbook runs on the controller:
 1. It clones the config repo and builds `secrets.yaml` from `secret_homeassistant_secrets` in the vault (a mapping of name to value for the repo's `!secret` names).
 2. It copies the managed paths (`configuration.yaml`, `secrets.yaml`, `automations/`, `scripts/`, `packages/`, `dashboards/`, `themes/`) to the VM over SSH. `files/homeassistant/apply_config.sh` swaps in only what changed.
 3. It runs `ha core check`. If the check fails, the previous files are put back and the playbook fails, so Home Assistant keeps running on the old config.
-4. If only `automations/`, `scripts/` or `dashboards/` changed, it reloads (REST API, needs `secret_homeassistant_api_token`, a long-lived access token from your HA profile > Security). Otherwise, or without a token, it restarts Home Assistant.
+4. If only `automations/`, `scripts/` or `dashboards/` changed, it reloads them (logged in as the owner, like the setup). Otherwise it restarts Home Assistant.
 
 Everything else in the config dir stays Home Assistant's: `.storage` (integrations, devices, users), the database, and the UI's own `automations.yaml`, `scripts.yaml` and `scenes.yaml`.
 
@@ -29,9 +39,9 @@ Everything else in the config dir stays Home Assistant's: `.storage` (integratio
 
 `files/traefik/dynamic/homeassistant.yaml` routes `ha.home.stechsolutions.ca` to the VM (deployed to docker-02's Traefik by `docker_compose.yaml`). Home Assistant rejects proxied requests (HTTP 400) until Traefik is a trusted proxy.
 
-Since 2026, Home Assistant keeps its HTTP server settings in its own storage, so this can't be in the config repo: an `http:` block in `configuration.yaml` is imported once and then ignored, with a repair warning. Set it once in the UI under **Settings > System > Network**:
+Since 2026, Home Assistant keeps its HTTP server settings in its own storage (**Settings > System > Network**), so they can't be in the config repo: an `http:` block in `configuration.yaml` is imported once and then ignored, with a repair warning. The setup sets them through Home Assistant's API instead, from `homeassistant_http`:
 
 - **Use X-Forwarded-For:** on
 - **Trusted proxies:** `10.10.5.27` (docker-02; Home Assistant sees Traefik's requests from this address)
 
-Applying restarts Home Assistant with the settings on trial. Confirm them within 5 minutes, or it reverts to the previous ones.
+Changing them restarts Home Assistant with the new settings on trial; the setup waits for it to come back and confirms them. If Home Assistant can't start with them, or the confirm never arrives, it reverts to the previous settings by itself after 5 minutes, and the playbook fails.

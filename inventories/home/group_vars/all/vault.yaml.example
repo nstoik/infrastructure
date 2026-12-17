@@ -157,6 +157,12 @@ secret_plex_api_key: change_me
 # Values for the config repo's !secret names, written to secrets.yaml
 secret_homeassistant_secrets:
   example_secret_name: change_me
-# Optional long-lived access token (HA profile > Security), used to reload
-# instead of restart when only automations/scripts/dashboards change
-secret_homeassistant_api_token: change_me
+# The owner account's password. The setup creates the owner with it on a
+# fresh install, and logs in with it afterwards, so on an existing install it
+# must be the owner's real password.
+secret_homeassistant_owner_password: change_me
+# Optional: home location for Settings > System > General
+secret_homeassistant_location:
+  latitude: 0.0
+  longitude: 0.0
+  elevation: 0
