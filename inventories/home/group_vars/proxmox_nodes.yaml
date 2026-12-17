@@ -71,8 +71,9 @@ proxmox_appliance_vms:
     # vmbr1 is the home LAN (10.10.1.0/24), where the smart home devices are,
     # so discovery (mDNS/SSDP) works. Fixed MAC: 02:00 + the IP in hex.
     net0: "virtio=02:00:0A:0A:01:1D,bridge=vmbr1"
-    # Static address, written into the image before first boot. Keep it
-    # outside the router's DHCP range. Only applied when the VM is created.
+    # Static address and root SSH keys (port 22222, for debugging the OS),
+    # written into the image before first boot, so they're only applied when
+    # the VM is created. Keep the address outside the router's DHCP range.
     network:
       ip: 10.10.1.29
       prefix: 24
@@ -80,6 +81,7 @@ proxmox_appliance_vms:
       nameservers:
         - 10.10.1.11
         - 10.10.5.11
+    ssh_keys: "{{ secret_ssh_keys[default_user] }}"
     # USB passthrough (Zigbee/Z-Wave/Thread radios), applied on every run:
     # host=<vendor>:<product> from lsusb on the node, or host=<bus>-<port>
     # when two devices share an ID. Example: - host=10c4:ea60

@@ -113,7 +113,9 @@ Some VMs boot from a prebuilt image rather than the cloud-init template. Home As
     ansible-playbook playbooks/proxmox/proxmox_vms_add.yaml --limit=pihole:proxmox_nodes
 ```
 
-The static address (`network`) is set before first boot. The playbook writes a NetworkManager profile to `CONFIG/network/` on the image's boot partition, and Home Assistant OS imports it on boot and deletes the folder. It only applies when the VM is created: later changes to `network` don't change an existing VM. Keep the address outside the router's DHCP range. The playbook waits until Home Assistant answers on that address.
+The static address (`network`) and root SSH keys (`ssh_keys`) are set before first boot. After importing the disk, the playbook mounts the image's overlay partition (`hassos-overlay`) on the node and writes a NetworkManager profile and `/root/.ssh/authorized_keys` to it. Home Assistant OS uses that partition for its network profiles and root's SSH folder, so the VM comes up on its static address without running DHCP. This relies on how the image is laid out rather than on a documented feature: the documented `CONFIG` import runs only after the network is already up on DHCP. These settings only apply when the VM is created, so later changes don't change an existing VM. Keep the address outside the router's DHCP range. The playbook waits until Home Assistant answers on that address.
+
+With keys set, the OS itself is reachable for debugging with `ssh root@homeassistant.home.stechsolutions.ca -p 22222` (keys only). This is the host OS, not the Home Assistant SSH add-on.
 
 USB devices (Zigbee, Z-Wave, Thread radios) go in the entry's `usb` list and are applied on every run, without a restart. Find the ID with `lsusb` on the node and add `host=<vendor>:<product>`, or `host=<bus>-<port>` when two devices share an ID (common with Zigbee sticks).
 

@@ -4,11 +4,14 @@
 # Ansible host. Creation is skipped if the VM already exists; USB passthrough
 # is applied on every run.
 #
-# The static address is set before first boot: a NetworkManager profile is
-# written to CONFIG/network/ on the image's boot partition (hassos-boot).
-# Home Assistant OS imports it on boot (haos-config) and then deletes the
-# folder, so the address is only set at creation. This needs block storage
-# with kernel partition scanning (eg. ZFS), so the partition can be mounted.
+# The static address and root SSH keys are set before first boot, by writing
+# them to the image's overlay partition (hassos-overlay), which Home Assistant
+# OS bind-mounts over /etc/NetworkManager/system-connections and /root/.ssh.
+# NetworkManager then starts with the static profile and never runs DHCP.
+# (The documented CONFIG import on the boot partition runs after
+# NetworkManager has already brought the link up on DHCP, so it can't do
+# this.) This needs block storage with kernel partition scanning (eg. ZFS),
+# so the partition can be mounted on the node.
 
 # Required inputs:
 #  proxmox_appliance_vm: an entry from proxmox_appliance_vms
@@ -90,57 +93,83 @@
         loop_var: proxmox_appliance_img_file
       become: true
 
-    # Find the boot partition by its label rather than assuming a number
-    - name: Find the boot partition
+    # Find the overlay partition by its label rather than assuming a number
+    - name: Find the overlay partition
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
           udevadm settle
           disk=$(qm config {{ proxmox_appliance_vm.id }} | awk '/^scsi0:/ { split($2, a, ","); print a[1] }')
-          lsblk -rno PATH,LABEL "$(pvesm path "$disk")" | awk '$2 == "hassos-boot" { print $1 }'
+          lsblk -rno PATH,LABEL "$(pvesm path "$disk")" | awk '$2 == "hassos-overlay" { print $1 }'
         executable: /bin/bash
-      register: proxmox_appliance_boot_part
+      register: proxmox_appliance_overlay_part
       become: true
       changed_when: false
-      failed_when: proxmox_appliance_boot_part.stdout_lines | length != 1
+      failed_when: proxmox_appliance_overlay_part.stdout_lines | length != 1
 
-    - name: Create a mount point for the boot partition
+    - name: Create a mount point for the overlay partition
       ansible.builtin.tempfile:
         state: directory
-        suffix: haos-boot
-      register: proxmox_appliance_boot_mnt
+        suffix: haos-overlay
+      register: proxmox_appliance_overlay_mnt
       become: true
 
-    - name: Write the network profile to the boot partition
+    - name: Write the first-boot settings to the overlay partition
       become: true
       block:
-        - name: Mount the boot partition
+        - name: Mount the overlay partition
           ansible.posix.mount:
-            src: "{{ proxmox_appliance_boot_part.stdout }}"
-            path: "{{ proxmox_appliance_boot_mnt.path }}"
-            fstype: vfat
+            src: "{{ proxmox_appliance_overlay_part.stdout }}"
+            path: "{{ proxmox_appliance_overlay_mnt.path }}"
+            fstype: ext4
             state: ephemeral
 
-        - name: Create the CONFIG/network folder
+        - name: Create the NetworkManager and SSH folders
           ansible.builtin.file:
-            path: "{{ proxmox_appliance_boot_mnt.path }}/CONFIG/network"
+            path: "{{ proxmox_appliance_overlay_mnt.path }}/{{ proxmox_appliance_overlay_dir.path }}"
             state: directory
-            mode: '0755'
+            owner: root
+            group: root
+            mode: "{{ proxmox_appliance_overlay_dir.mode }}"
+          loop:
+            - {path: etc/NetworkManager/system-connections, mode: '0755'}
+            - {path: root/.ssh, mode: '0700'}
+          loop_control:
+            loop_var: proxmox_appliance_overlay_dir
+            label: "{{ proxmox_appliance_overlay_dir.path }}"
 
+        # NetworkManager ignores profiles not owned by root with mode 0600
         - name: Write the static network profile
           ansible.builtin.template:
             src: haos-network.nmconnection.j2
-            dest: "{{ proxmox_appliance_boot_mnt.path }}/CONFIG/network/{{ proxmox_appliance_vm.name }}"
+            dest: >-
+              {{ proxmox_appliance_overlay_mnt.path }}/etc/NetworkManager/system-connections/{{ proxmox_appliance_vm.name }}.nmconnection
+            owner: root
+            group: root
             mode: '0600'
+
+        # Root SSH on port 22222 to the OS itself (key only). Home Assistant
+        # OS starts its SSH server when this file isn't empty.
+        - name: Write the root SSH keys
+          ansible.builtin.copy:
+            content: |
+              {% for proxmox_appliance_ssh_key in proxmox_appliance_vm.ssh_keys %}
+              {{ proxmox_appliance_ssh_key.key }}
+              {% endfor %}
+            dest: "{{ proxmox_appliance_overlay_mnt.path }}/root/.ssh/authorized_keys"
+            owner: root
+            group: root
+            mode: '0600'
+          when: proxmox_appliance_vm.ssh_keys | default([]) | length > 0
       always:
-        - name: Unmount the boot partition
+        - name: Unmount the overlay partition
           ansible.posix.mount:
-            path: "{{ proxmox_appliance_boot_mnt.path }}"
+            path: "{{ proxmox_appliance_overlay_mnt.path }}"
             state: unmounted
 
         - name: Remove the mount point
           ansible.builtin.file:
-            path: "{{ proxmox_appliance_boot_mnt.path }}"
+            path: "{{ proxmox_appliance_overlay_mnt.path }}"
             state: absent
 
     - name: Start the VM
@@ -150,7 +179,7 @@
       changed_when: true
 
     # Home Assistant answering on its static address means the profile was
-    # imported. First boot can take several minutes.
+    # used. First boot can take several minutes.
     - name: Wait for Home Assistant on its static address
       ansible.builtin.wait_for:
         host: "{{ proxmox_appliance_vm.network.ip }}"

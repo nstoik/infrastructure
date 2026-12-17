@@ -1,7 +1,6 @@
 # {{ ansible_managed }}
-# NetworkManager profile imported by Home Assistant OS on first boot
-# (haos-config). It matches the NIC by MAC, so it doesn't depend on the
-# interface name.
+# NetworkManager profile for a Home Assistant OS VM, written before first
+# boot. It matches the NIC by MAC, so it doesn't depend on the interface name.
 [connection]
 id={{ proxmox_appliance_vm.name }}
 uuid={{ (proxmox_appliance_vm.name ~ '-net0') | to_uuid }}
