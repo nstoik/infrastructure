@@ -111,6 +111,10 @@ pihole_cname_entries:
   - domain: "unifi.home.stechsolutions.ca"
     target: "docker-02.home.stechsolutions.ca"
     add_hostname: true
+  # Home Assistant over HTTPS through Traefik; homeassistant.home is the VM
+  - domain: "ha.home.stechsolutions.ca"
+    target: "docker-02.home.stechsolutions.ca"
+    add_hostname: true
   - domain: "tdarr.home.stechsolutions.ca"
     target: "docker-02.home.stechsolutions.ca"
     add_hostname: true

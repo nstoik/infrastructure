@@ -126,6 +126,7 @@ Git hooks installed by `./scripts/git-init.sh` block unencrypted vault files: a 
 | `playbooks/proxmox/pbs_hosts.yaml` | Configure Proxmox Backup Server |
 | `playbooks/proxmox/proxmox_vms_add.yaml` | Create/configure VMs and LXC containers |
 | `playbooks/cloud_hosts/create_host.yaml` | Provision DigitalOcean droplets |
+| `playbooks/homeassistant_config.yaml` | Deploy the Home Assistant config repo to the Home Assistant OS VM |
 
 ## Ansible Tags
 
@@ -148,3 +149,4 @@ See [docs/TAGS.md](docs/TAGS.md) for the full reference.
 - [docs/MANUAL_CONFIG.md](docs/MANUAL_CONFIG.md) — steps that require manual post-deploy work
 - [docs/services/proxmox.md](docs/services/proxmox.md) — Proxmox bootstrapping and VM management
 - [docs/services/cloud_hosts.md](docs/services/cloud_hosts.md) — DigitalOcean cloud host setup
+- [docs/services/homeassistant.md](docs/services/homeassistant.md) — Home Assistant config deploys and the HTTPS route

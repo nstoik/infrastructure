@@ -73,6 +73,13 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/dynamic/unifi.yaml
     mode: '0664'
     container_name: traefik
+  - name: homeassistant.yaml
+    src: "{{ inventory_dir }}/../../files/traefik/dynamic/homeassistant.yaml"
+    dest: /home/{{ default_user }}/docker_mounts/proxy/traefik/dynamic/homeassistant.yaml
+    mode: '0664'
+    container_name: traefik
+    # Traefik's file provider picks up changes itself
+    restart: false
   # loki configuration file
   - name: loki-config.yaml
     src: "{{ inventory_dir }}/../../files/loki/loki-config.yaml"

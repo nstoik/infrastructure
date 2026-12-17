@@ -1,0 +1,24 @@
+---
+# Home Assistant (the Home Assistant OS VM, VM 356 on pve3). It isn't a
+# Docker service, so its route is here in the file provider, like unifi.yaml.
+# The web name (ha.home) points at docker-02; homeassistant.home stays the
+# VM's own address (SSH on 22222, plain HTTP on 80).
+#
+# Home Assistant answers proxied requests with 400 until docker-02
+# (10.10.5.27) is a trusted proxy in its HTTP settings, which since 2026 are
+# set in its UI (Settings > System > Network), not in YAML.
+http:
+  routers:
+    homeassistant-router:
+      rule: Host(`ha.home.stechsolutions.ca`)
+      entryPoints:
+        - websecure
+      service: homeassistant-service
+      tls:
+        certResolver: letsencrypt
+  services:
+    homeassistant-service:
+      loadBalancer:
+        servers:
+          - url: http://homeassistant.home.stechsolutions.ca/
+        passHostHeader: true
