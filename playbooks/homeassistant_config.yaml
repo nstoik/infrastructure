@@ -32,6 +32,23 @@
     - vars/homeassistant.yaml
 
   tasks:
+    - name: Check the vault has the setup's secrets
+      ansible.builtin.assert:
+        that:
+          - secret_homeassistant_owner_password is defined
+          - secret_homeassistant_owner_password | string != 'CHANGE_ME'
+          - secret_homeassistant_location is defined
+          - secret_homeassistant_location.latitude is number
+          - secret_homeassistant_location.longitude is number
+          - secret_homeassistant_location.elevation is number
+        fail_msg: >-
+          Set secret_homeassistant_owner_password and secret_homeassistant_location
+          (latitude, longitude, elevation as numbers) in the vault; see vault.yaml.example
+        quiet: true
+      # No no_log: a failed assert shows the condition, not the secret's value
+      tags:
+        - homeassistant.setup
+
     - name: Set up Home Assistant
       ansible.builtin.include_tasks:
         file: tasks/homeassistant_api.yaml

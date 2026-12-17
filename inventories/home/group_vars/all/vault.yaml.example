@@ -160,9 +160,10 @@ secret_homeassistant_secrets:
 # The owner account's password. The setup creates the owner with it on a
 # fresh install, and logs in with it afterwards, so on an existing install it
 # must be the owner's real password.
-secret_homeassistant_owner_password: change_me
-# Optional: home location for Settings > System > General
+secret_homeassistant_owner_password: CHANGE_ME
+# Home location for Settings > System > General (decimal degrees; elevation
+# in metres). The setup refuses to run while any of these is CHANGE_ME.
 secret_homeassistant_location:
-  latitude: 0.0
-  longitude: 0.0
-  elevation: 0
+  latitude: CHANGE_ME
+  longitude: CHANGE_ME
+  elevation: CHANGE_ME

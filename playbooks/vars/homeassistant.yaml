@@ -1,7 +1,7 @@
 ---
 # Settings for playbooks/homeassistant_config.yaml (Home Assistant OS VM).
 # Secrets come from the vault: secret_homeassistant_owner_password,
-# secret_homeassistant_location (optional) and secret_homeassistant_secrets.
+# secret_homeassistant_location and secret_homeassistant_secrets.
 
 homeassistant_vm: >-
   {{ hostvars[groups['proxmox_nodes'][0]].proxmox_appliance_vms
@@ -25,8 +25,9 @@ homeassistant_owner:
   username: nelson
   password: "{{ secret_homeassistant_owner_password }}"
   language: en
-# General settings (Settings > System > General). Home coordinates are in
-# the vault (secret_homeassistant_location: latitude, longitude, elevation).
+# General settings (Settings > System > General), including the home
+# location from the vault (secret_homeassistant_location: latitude,
+# longitude, elevation).
 homeassistant_core_config: >-
   {{ {
        'location_name': 'Home',
@@ -35,7 +36,7 @@ homeassistant_core_config: >-
        'currency': 'CAD',
        'unit_system': 'metric',
        'language': 'en',
-     } | combine(secret_homeassistant_location | default({})) }}
+     } | combine(secret_homeassistant_location) }}
 homeassistant_analytics:
   base: true
   usage: true

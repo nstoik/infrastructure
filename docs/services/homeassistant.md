@@ -14,7 +14,7 @@ Home Assistant OS runs as VM 356 on pve3; see the "Appliance VMs" section of [pr
 `playbooks/homeassistant_config.yaml` sets Home Assistant up first (tag `homeassistant.setup`), then deploys the config repo (tag `homeassistant.config`). The setup runs `files/homeassistant/setup.py` inside the Home Assistant container, through its own APIs, and only changes what differs, so reruns change nothing:
 
 1. **Owner account:** on a fresh install it does the onboarding, creating the owner from `homeassistant_owner` (`playbooks/vars/homeassistant.yaml`) with `secret_homeassistant_owner_password`. Once onboarded, it logs in as the owner instead, so the vault password must stay the owner's real password.
-2. **General settings and analytics:** name, time zone, country, currency, units and language from `homeassistant_core_config`, plus the home location from `secret_homeassistant_location` if set; analytics from `homeassistant_analytics`.
+2. **General settings and analytics:** name, time zone, country, currency, units and language from `homeassistant_core_config`, plus the home location from `secret_homeassistant_location` (required); analytics from `homeassistant_analytics`.
 3. **Reverse proxy:** turns on X-Forwarded-For and trusts `homeassistant_http.trusted_proxies` (see [HTTPS and the reverse proxy](#https-and-the-reverse-proxy)).
 
 It logs out (revokes its login) before exiting, so no long-lived token is needed or left behind. Integrations, devices and users beyond the owner are still set up in the UI.
