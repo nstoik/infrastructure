@@ -119,7 +119,7 @@ With keys set, the OS itself is reachable for debugging with `ssh root@homeassis
 
 USB devices (Zigbee, Z-Wave, Thread radios) go in the entry's `usb` list and are applied on every run, without a restart. Find the ID with `lsusb` on the node and add `host=<vendor>:<product>`, or `host=<bus>-<port>` when two devices share an ID (common with Zigbee sticks).
 
-Configuration and HTTPS access are covered in [homeassistant.md](homeassistant.md). After creation, open `http://homeassistant.home.stechsolutions.ca` and complete onboarding. Home Assistant listens on port 80 (`http_port`), its default under the Supervisor since 2026; port 8123 only shows the Supervisor's setup page while Core installs. First boot takes a few minutes. Proxmox's daily backup job already covers the VM (`all: true`).
+Configuration and HTTPS access are covered in [homeassistant.md](homeassistant.md). After creation, run `playbooks/homeassistant_config.yaml`, which does the onboarding. Home Assistant listens on port 80 (`http_port`), its default under the Supervisor since 2026; port 8123 only shows the Supervisor's setup page while Core installs. First boot takes a few minutes. Proxmox's daily backup job already covers the VM (`all: true`).
 
 ### Adding VM disks and PCI devices
 To add virtual and passthrough disks, or PCI devices, on the VMs, update the VM configuration as required and run the following command. This runs against all the hosts in the `proxmox_nodes` group. Currently only VMs are supported, not containers with disks.

@@ -36,6 +36,6 @@
 
 - name: "Show the API script result: {{ homeassistant_api_action }}"
   ansible.builtin.debug:
-    msg: "{{ homeassistant_api.stdout_lines + (homeassistant_api.stderr_lines | default([]))[-20:] }}"
+    msg: "{{ (homeassistant_api.stdout_lines + homeassistant_api.stderr_lines)[-30:] }}"
   changed_when: (homeassistant_api.stdout_lines | last | default('{}') | from_json).changed | default([]) | length > 0
   failed_when: homeassistant_api.rc != 0

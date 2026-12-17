@@ -14,8 +14,16 @@ homeassistant_ssh_args:
   - BatchMode=yes
   - -o
   - StrictHostKeyChecking=accept-new
+  - -o
+  - UserKnownHostsFile={{ known_hosts_ansible_file }}
+  # One SSH connection for the whole run
+  - -o
+  - ControlMaster=auto
+  - -o
+  - ControlPath=/tmp/ansible-homeassistant-%C
+  - -o
+  - ControlPersist=60
   - root@{{ homeassistant_vm.network.ip }}
-homeassistant_ssh: "{{ homeassistant_ssh_args | join(' ') }}"
 
 # Initial setup (files/homeassistant/setup.py). The owner is created on a
 # fresh install (onboarding) and used to log in afterwards, so the vault
@@ -48,14 +56,14 @@ homeassistant_analytics:
 homeassistant_http:
   use_x_forwarded_for: true
   trusted_proxies:
-    - 10.10.5.27
+    - "{{ hostvars['docker-02.home.stechsolutions.ca'].network.ip }}"
 
 # Config repo deploy (files/homeassistant/apply_config.sh)
 homeassistant_config_repo: git@github.com:nstoik/homeassistant-config.git
 homeassistant_config_version: main
 # Home Assistant's config dir on the OS (/config in its container)
 homeassistant_config_dir: /mnt/data/supervisor/homeassistant
-# The paths the deploy owns; keep in step with apply_config.sh
+# The paths the deploy owns (passed to apply_config.sh)
 homeassistant_managed_paths:
   - configuration.yaml
   - secrets.yaml
@@ -64,4 +72,3 @@ homeassistant_managed_paths:
   - packages
   - dashboards
   - themes
-homeassistant_secrets: "{{ secret_homeassistant_secrets | default({}) }}"

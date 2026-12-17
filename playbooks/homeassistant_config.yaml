@@ -1,24 +1,8 @@
 ---
-# Set up Home Assistant on the Home Assistant OS VM, then deploy the config
-# repo (nstoik/homeassistant-config) to it. Settings: playbooks/vars/homeassistant.yaml.
-#
-# Home Assistant OS has no Python, so it isn't an Ansible host: this runs on
-# the controller and reaches the VM over SSH (root, port 22222, the keys from
-# proxmox_appliance_vms).
-#
-# Setup (tag homeassistant.setup) runs files/homeassistant/setup.py inside the
-# Home Assistant container. On a fresh install it creates the owner account
-# (onboarding) with the password from the vault; after that it logs in as the
-# owner. It then applies the general settings and analytics choices, and
-# trusts the Traefik proxy (HTTP settings, which Home Assistant keeps out of
-# YAML: the first time, that restarts Home Assistant on trial and confirms the
-# new settings once it's back). Every part is skipped when already in place.
-#
-# Config (tag homeassistant.config) clones the config repo, builds
-# secrets.yaml from the vault, and copies the bundle to the VM.
-# files/homeassistant/apply_config.sh then swaps in the changed files, runs
-# `ha core check` (restoring the previous files if it fails), and reports
-# whether a reload or a restart is needed.
+# Set up Home Assistant on the Home Assistant OS VM (tag homeassistant.setup:
+# owner account, general settings, trusted proxy), then deploy the config repo
+# to it (tag homeassistant.config). How it works: docs/services/homeassistant.md.
+# Settings: playbooks/vars/homeassistant.yaml.
 #
 #   ansible-playbook playbooks/homeassistant_config.yaml
 
@@ -50,11 +34,8 @@
         - homeassistant.setup
 
     - name: Set up Home Assistant
-      ansible.builtin.include_tasks:
+      ansible.builtin.import_tasks:
         file: tasks/homeassistant_api.yaml
-        apply:
-          tags:
-            - homeassistant.setup
       vars:
         homeassistant_api_action: setup
       tags:
@@ -84,7 +65,7 @@
                 content: |
                   # Built from secret_homeassistant_secrets in the Ansible vault by
                   # playbooks/homeassistant_config.yaml. Don't edit on the VM.
-                  {{ homeassistant_secrets | to_nice_yaml(indent=2) }}
+                  {{ secret_homeassistant_secrets | default({}) | to_nice_yaml(indent=2) }}
                 dest: "{{ homeassistant_build.path }}/config/secrets.yaml"
                 mode: '0600'
               no_log: true
@@ -102,21 +83,21 @@
             - name: Copy the bundle to the VM
               ansible.builtin.shell:
                 cmd: >-
-                  {{ homeassistant_ssh }} 'umask 077; cat > /tmp/homeassistant-config.tar.gz'
+                  {{ homeassistant_ssh_args | map('quote') | join(' ') }} 'umask 077; cat > /tmp/homeassistant-config.tar.gz'
                   < {{ homeassistant_build.path }}/config.tar.gz
               changed_when: false
 
             - name: Apply the configuration and check it
-              ansible.builtin.shell:
-                cmd: >-
-                  {{ homeassistant_ssh }}
-                  sh -s -- {{ homeassistant_config_dir }} /tmp/homeassistant-config.tar.gz
-                  < {{ playbook_dir }}/../files/homeassistant/apply_config.sh
+              ansible.builtin.command:
+                argv: >-
+                  {{ homeassistant_ssh_args + ['sh', '-s', '--', homeassistant_config_dir,
+                     '/tmp/homeassistant-config.tar.gz', (homeassistant_managed_paths | join(' ')) | quote] }}
+                stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../files/homeassistant/apply_config.sh') }}"
               register: homeassistant_apply
               changed_when: "'RESULT=unchanged' not in homeassistant_apply.stdout"
 
             - name: Reload the YAML configuration
-              ansible.builtin.include_tasks:
+              ansible.builtin.import_tasks:
                 file: tasks/homeassistant_api.yaml
               vars:
                 homeassistant_api_action: reload

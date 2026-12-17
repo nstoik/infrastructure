@@ -3,7 +3,7 @@
 # playbooks/homeassistant_config.yaml (the OS has no Python, so this isn't an
 # Ansible module). POSIX sh: the OS shell is BusyBox.
 #
-# Usage: sh -s -- <config dir> <bundle.tar.gz> < apply_config.sh
+# Usage: sh -s -- <config dir> <bundle.tar.gz> "<managed paths>" < apply_config.sh
 #
 # Swaps in each managed path that differs from the bundle, then runs
 # `ha core check`. If the check fails, the previous files are restored and
@@ -16,11 +16,10 @@ set -eu
 
 config_dir=$1
 bundle=$2
-
-# Paths the config repo owns; everything else in the config dir (.storage,
-# the UI's automations.yaml/scripts.yaml/scenes.yaml, the database) is left
-# alone.
-managed="configuration.yaml secrets.yaml automations scripts packages dashboards themes"
+# Paths the config repo owns (homeassistant_managed_paths); everything else
+# in the config dir (.storage, the UI's automations.yaml/scripts.yaml/
+# scenes.yaml, the database) is left alone.
+managed=$3
 # Changes limited to these need only a reload (YAML dashboards are re-read
 # on a browser refresh).
 reloadable="automations scripts dashboards"

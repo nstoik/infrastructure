@@ -29,7 +29,7 @@ P = PARAMS  # noqa: F821
 URL = P["url"].rstrip("/")
 CLIENT_ID = URL + "/"
 REDIRECT_URI = URL + "/?auth_callback=1"
-# HTTP settings Home Assistant stores alongside the config itself
+# Metadata fields in http/config's configs, not settings
 HTTP_META = ("created_at", "error", "error_message")
 
 changed: list[str] = []
@@ -162,27 +162,27 @@ class WS:
         return msg.get("result")
 
 
+def bearer(tokens: dict) -> dict:
+    return {"Authorization": f"Bearer {tokens['access_token']}"}
+
+
 async def finish_onboarding(session, tokens, steps) -> None:
     """Mark the onboarding steps after the owner as done."""
-    headers = {"Authorization": f"Bearer {tokens['access_token']}"}
     pending = [s["step"] for s in steps if not s["done"] and s["step"] != "user"]
     for step in ("core_config", "analytics", "integration"):
         if step not in pending:
             continue
         body = {"client_id": CLIENT_ID, "redirect_uri": REDIRECT_URI} if step == "integration" else None
-        async with session.post(f"{URL}/api/onboarding/{step}", json=body, headers=headers) as resp:
+        async with session.post(f"{URL}/api/onboarding/{step}", json=body, headers=bearer(tokens)) as resp:
             if resp.status != 200:
                 raise SetupError(f"onboarding step {step} failed: HTTP {resp.status}")
         changed.append(f"onboarding: {step} done")
 
 
 async def apply_core_config(ws: WS) -> None:
-    desired = {k: v for k, v in P.get("core_config", {}).items() if v not in (None, "")}
-    if not desired:
-        return
     current = await ws.call("get_config")
     diff = {}
-    for key, value in desired.items():
+    for key, value in P["core_config"].items():
         if key == "unit_system":
             # get_config returns the units, not the system's name
             is_metric = current["unit_system"]["length"] == "km"
@@ -196,52 +196,55 @@ async def apply_core_config(ws: WS) -> None:
 
 
 async def apply_analytics(ws: WS) -> None:
-    desired = P.get("analytics")
-    if not desired:
-        return
+    desired = P["analytics"]
     current = (await ws.call("analytics"))["preferences"]
     if any(current.get(k) != v for k, v in desired.items()):
         await ws.call("analytics/preferences", preferences=desired)
         changed.append("analytics preferences")
 
 
-def proxies(values) -> set[str]:
-    return {str(ipaddress.ip_network(v, strict=False)) for v in values or []}
+def proxies(values) -> list[str]:
+    return sorted({str(ipaddress.ip_network(v, strict=False)) for v in values or []})
 
 
-def http_matches(conf: dict, want: dict) -> bool:
-    return bool(conf.get("use_x_forwarded_for")) == want["use_x_forwarded_for"] and proxies(
-        conf.get("trusted_proxies")
-    ) == proxies(want["trusted_proxies"])
-
-
-async def apply_http(session: aiohttp.ClientSession, tokens: dict) -> None:
-    """Trust the reverse proxy: configure on trial, restart, then promote."""
-    want = P.get("http")
-    if not want:
-        return
-    async with WS(session, tokens["access_token"]) as ws:
-        state = await ws.call("http/config")
-        if http_matches(state["stable"], want):
+async def wait_until_down(session: aiohttp.ClientSession, timeout: int = 60) -> None:
+    """Wait for the server to stop answering, so the old one isn't taken for the new one."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            async with session.get(f"{URL}/manifest.json") as resp:
+                if resp.status != 200:
+                    return
+        except aiohttp.ClientError:
             return
-        pending = state.get("pending")
-        trial_running = (
-            state["active_config_type"] == "pending"
-            and pending is not None
-            and not pending.get("error")
-            and http_matches(pending, want)
+        await asyncio.sleep(1)
+
+
+async def apply_http(session: aiohttp.ClientSession, ws: WS, tokens: dict) -> None:
+    """Trust the reverse proxy: configure on trial, restart, then promote."""
+    want = {
+        "use_x_forwarded_for": P["http"]["use_x_forwarded_for"],
+        "trusted_proxies": proxies(P["http"]["trusted_proxies"]),
+    }
+
+    def matches(conf: dict | None) -> bool:
+        return bool(conf) and (
+            bool(conf.get("use_x_forwarded_for")) == want["use_x_forwarded_for"]
+            and proxies(conf.get("trusted_proxies")) == want["trusted_proxies"]
         )
-        if not trial_running:
-            conf = {k: v for k, v in state["stable"].items() if k not in HTTP_META}
-            conf["use_x_forwarded_for"] = want["use_x_forwarded_for"]
-            conf["trusted_proxies"] = sorted(proxies(want["trusted_proxies"]))
-            result = await ws.call("http/config/configure", config=conf)
-            log("HTTP settings staged; Home Assistant is restarting to try them")
-            if not result.get("restart"):
-                raise SetupError("Home Assistant didn't restart for the new HTTP settings")
+
+    state = await ws.call("http/config")
+    if matches(state["stable"]):
+        return
+    pending = state.get("pending")
+    trial_running = state["active_config_type"] == "pending" and matches(pending) and not pending.get("error")
     if not trial_running:
-        # Let the restart begin before polling, so the old server isn't mistaken for the new one
-        await asyncio.sleep(15)
+        conf = {k: v for k, v in state["stable"].items() if k not in HTTP_META} | want
+        result = await ws.call("http/config/configure", config=conf)
+        log("HTTP settings staged; Home Assistant is restarting to try them")
+        if not result.get("restart"):
+            raise SetupError("Home Assistant didn't restart for the new HTTP settings")
+        await wait_until_down(session)
         await wait_until_up(session)
     # The access token survives the restart (it's signed, and lasts 30 minutes)
     async with WS(session, tokens["access_token"]) as ws:
@@ -252,10 +255,9 @@ async def apply_http(session: aiohttp.ClientSession, tokens: dict) -> None:
                 f"{(state.get('pending') or {}).get('error_message')}"
             )
         await ws.call("http/config/promote")
-        state = await ws.call("http/config")
-        if not http_matches(state["stable"], want):
+        if not matches((await ws.call("http/config"))["stable"]):
             raise SetupError("promoting the HTTP settings didn't take effect")
-    changed.append("HTTP: trusted proxies " + ", ".join(sorted(proxies(want["trusted_proxies"]))))
+    changed.append("HTTP: trusted proxies " + ", ".join(want["trusted_proxies"]))
 
 
 async def main() -> int:
@@ -266,19 +268,23 @@ async def main() -> int:
             steps = await onboarding_steps(session)
             user_done = not any(s["step"] == "user" and not s["done"] for s in steps)
             if P["action"] == "setup":
-                tokens = await (log_in(session) if user_done else onboard_owner(session))
-                await finish_onboarding(session, tokens, await onboarding_steps(session))
+                if user_done:
+                    tokens = await log_in(session)
+                else:
+                    tokens = await onboard_owner(session)
+                    steps = await onboarding_steps(session)
+                await finish_onboarding(session, tokens, steps)
+                # apply_http restarts Home Assistant last, so one connection does the rest
                 async with WS(session, tokens["access_token"]) as ws:
                     await apply_core_config(ws)
                     await apply_analytics(ws)
-                await apply_http(session, tokens)
+                    await apply_http(session, ws, tokens)
             elif P["action"] == "reload":
                 if not user_done:
                     raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
                 tokens = await log_in(session)
-                headers = {"Authorization": f"Bearer {tokens['access_token']}"}
                 async with session.post(
-                    f"{URL}/api/services/homeassistant/reload_all", json={}, headers=headers
+                    f"{URL}/api/services/homeassistant/reload_all", json={}, headers=bearer(tokens)
                 ) as resp:
                     if resp.status != 200:
                         raise SetupError(f"reload failed: HTTP {resp.status}")
