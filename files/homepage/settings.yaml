@@ -26,6 +26,9 @@ layout:
   AI Tools:
     tab: Tools
     style: column
+  Smart Home:
+    tab: Tools
+    style: column
   3DPrinting:
     tab: Tools
     style: column

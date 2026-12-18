@@ -106,6 +106,21 @@ To only add a specific VM or container, run the following command. The `pihole` 
     ansible-playbook playbooks/proxmox/proxmox_vms_add.yaml --limit=pihole:proxmox_nodes:[VM Name]:
 ```
 
+### Appliance VMs (Home Assistant OS)
+Some VMs boot from a prebuilt image rather than the cloud-init template. Home Assistant OS is one: it has no cloud-init or SSH, so it isn't an Ansible host. These VMs are listed in `proxmox_appliance_vms` in `inventories/home/group_vars/proxmox_nodes.yaml`, and `proxmox_vms_add.yaml` creates and starts each one if it doesn't exist yet.
+
+```bash
+    ansible-playbook playbooks/proxmox/proxmox_vms_add.yaml --limit=pihole:proxmox_nodes
+```
+
+The static address (`network`) and root SSH keys (`ssh_keys`) are set before first boot. After importing the disk, the playbook mounts the image's overlay partition (`hassos-overlay`) on the node and writes a NetworkManager profile and `/root/.ssh/authorized_keys` to it. Home Assistant OS uses that partition for its network profiles and root's SSH folder, so the VM comes up on its static address without running DHCP. This relies on how the image is laid out rather than on a documented feature: the documented `CONFIG` import runs only after the network is already up on DHCP. These settings only apply when the VM is created, so later changes don't change an existing VM. Keep the address outside the router's DHCP range. The playbook waits until Home Assistant answers on that address.
+
+With keys set, the OS itself is reachable for debugging with `ssh root@homeassistant.home.stechsolutions.ca -p 22222` (keys only). This is the host OS, not the Home Assistant SSH add-on. Like the other VMs, its host key (port 22222) is added to `known_hosts_ansible` for the IP, short name and full name. This runs on every run, so it also covers a VM made before this was added, and a rebuild replaces the old key.
+
+USB devices (Zigbee, Z-Wave, Thread radios) go in the entry's `usb` list and are applied on every run, without a restart. Find the ID with `lsusb` on the node and add `host=<vendor>:<product>`, or `host=<bus>-<port>` when two devices share an ID (common with Zigbee sticks).
+
+After creation, open `http://homeassistant.home.stechsolutions.ca` and complete onboarding. Home Assistant listens on port 80 (`http_port`), its default under the Supervisor since 2026; port 8123 only shows the Supervisor's setup page while Core installs. First boot takes a few minutes. Proxmox's daily backup job already covers the VM (`all: true`).
+
 ### Adding VM disks and PCI devices
 To add virtual and passthrough disks, or PCI devices, on the VMs, update the VM configuration as required and run the following command. This runs against all the hosts in the `proxmox_nodes` group. Currently only VMs are supported, not containers with disks.
 

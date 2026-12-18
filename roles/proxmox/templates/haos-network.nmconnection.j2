@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+# NetworkManager profile for a Home Assistant OS VM, written before first
+# boot. It matches the NIC by MAC, so it doesn't depend on the interface name.
+[connection]
+id={{ proxmox_appliance_vm.name }}
+uuid={{ (proxmox_appliance_vm.name ~ '-net0') | to_uuid }}
+type=802-3-ethernet
+
+[ethernet]
+mac-address={{ proxmox_appliance_vm.net0.split(',')[0].split('=')[1] }}
+
+[ipv4]
+method=manual
+address1={{ proxmox_appliance_vm.network.ip }}/{{ proxmox_appliance_vm.network.prefix }},{{ proxmox_appliance_vm.network.gateway }}
+dns={{ proxmox_appliance_vm.network.nameservers | join(';') }};
+
+[ipv6]
+method=auto

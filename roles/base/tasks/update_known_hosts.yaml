@@ -7,9 +7,16 @@
 #     base_hostname: the hostname or ip_address of the host
 #     base_state: present or absent
 #     base_comment: added to the known_hosts_ansible file the line above.
+#   Optional:
+#     base_port: the SSH port (default 22). Other ports are stored as
+#       [hostname]:port, the form ssh looks up.
 
 # block for base known_hosts tasks
 - name: Block for base known_hosts tasks
+  vars:
+    base_known_hosts_name: >-
+      {{ base_hostname if base_port | default(22) | int == 22
+         else '[' ~ base_hostname ~ ']:' ~ base_port }}
   tags:
     - base
     - base.known_hosts
@@ -18,7 +25,7 @@
     - name: Check if the hostname is already in the known_hosts_ansible file
       ansible.builtin.lineinfile:
         path: "{{ known_hosts_ansible_file }}"
-        regex: "^{{ base_hostname }}.*"
+        regex: "^{{ base_known_hosts_name | regex_escape }}.*"
         state: absent
       check_mode: true
       changed_when: false
@@ -29,7 +36,7 @@
     - name: Wait for the host to be reachable
       ansible.builtin.wait_for:
         host: "{{ base_hostname }}"
-        port: 22
+        port: "{{ base_port | default(22) }}"
         state: started
         timeout: 60
       delegate_to: localhost
@@ -37,7 +44,7 @@
 
     # Get the host key from the host
     - name: Get the host key from the host
-      ansible.builtin.command: ssh-keyscan -t ed25519 {{ base_hostname }}
+      ansible.builtin.command: ssh-keyscan -p {{ base_port | default(22) }} -t ed25519 {{ base_hostname }}
       register: base_host_key_results
       when: base_state == 'present' and base_hostname_check_result.found == 0
       delegate_to: localhost
