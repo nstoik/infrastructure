@@ -60,6 +60,7 @@ proxmox_nut_configure: false
 # inventories/home/proxmox_vms/.
 proxmox_appliance_vms:
   - name: homeassistant
+    name_fqdn: homeassistant.home.stechsolutions.ca
     id: 356
     proxmox_node: "{{ groups['proxmox_nodes'][0] }}"
     # Only used for the first install; Home Assistant OS updates itself

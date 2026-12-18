@@ -39,6 +39,18 @@
     - proxmox.vm
     - proxmox.vm.create
   block:
+    # A rebuilt VM has a new host key, so drop the old one, as delete_vm does
+    - name: Remove old known_hosts entries for {{ proxmox_appliance_vm.name }}
+      ansible.builtin.include_role:
+        name: base
+        tasks_from: update_known_hosts
+      vars:
+        base_hostname: "{{ proxmox_appliance_vm.name_fqdn }}"
+        base_state: absent
+        base_comment: "Proxmox VM: {{ proxmox_appliance_vm.name }}"
+      tags:
+        - base.known_hosts
+
     - name: Download the appliance image
       ansible.builtin.get_url:
         url: "{{ proxmox_appliance_vm.image_url }}"
@@ -187,6 +199,33 @@
         host: "{{ proxmox_appliance_vm.network.ip }}"
         port: "{{ proxmox_appliance_vm.http_port }}"
         timeout: 900
+
+# Add the OS's SSH host key (port 22222) to the known_hosts_ansible file, as
+# start_vm does for the other VMs. This runs on every run, not only at
+# creation, and adds only missing entries. Home Assistant OS only runs SSH
+# when root has keys.
+- name: Update the known_hosts file for {{ proxmox_appliance_vm.name }}
+  ansible.builtin.include_role:
+    name: base
+    tasks_from: update_known_hosts
+  vars:
+    base_hostname: "{{ proxmox_appliance_known_hosts_item }}"
+    base_port: 22222
+    base_state: present
+    base_comment: "Proxmox VM: {{ proxmox_appliance_vm.name }}"
+  loop:
+    - "{{ proxmox_appliance_vm.network.ip }}"
+    - "{{ proxmox_appliance_vm.name }}"
+    - "{{ proxmox_appliance_vm.name_fqdn }}"
+  loop_control:
+    loop_var: proxmox_appliance_known_hosts_item
+  when:
+    proxmox_appliance_vm.proxmox_node == inventory_hostname and
+    proxmox_appliance_vm.ssh_keys | default([]) | length > 0
+  tags:
+    - proxmox
+    - proxmox.vm
+    - base.known_hosts
 
 # Proxmox hotplugs USB, so a running VM needs no restart.
 - name: Pass USB devices through to the appliance VM
