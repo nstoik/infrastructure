@@ -27,7 +27,7 @@ Automations, scripts, packages and dashboards live in the config repo. Deploy th
 ansible-playbook playbooks/homeassistant_config.yaml
 ```
 
-Home Assistant OS has no Python, so the playbook runs on the controller:
+Home Assistant OS has no Python, so the playbook runs on the controller. It connects with SSH as root on port 22222 and only trusts the host key that `proxmox_vms_add.yaml` adds to `known_hosts_ansible`. If it fails with "Host key verification failed", run that playbook first.
 1. It clones the config repo and builds `secrets.yaml` from `secret_homeassistant_secrets` in the vault (a mapping of name to value for the repo's `!secret` names).
 2. It copies the managed paths (`configuration.yaml`, `secrets.yaml`, `automations/`, `scripts/`, `packages/`, `dashboards/`, `themes/`) to the VM over SSH. `files/homeassistant/apply_config.sh` swaps in only what changed.
 3. It runs `ha core check`. If the check fails, the previous files are put back and the playbook fails, so Home Assistant keeps running on the old config.

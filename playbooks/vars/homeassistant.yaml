@@ -13,7 +13,8 @@ homeassistant_ssh_args:
   - -o
   - BatchMode=yes
   - -o
-  - StrictHostKeyChecking=accept-new
+  # Only trust the host key proxmox_vms_add.yaml put in known_hosts_ansible
+  - StrictHostKeyChecking=yes
   - -o
   - UserKnownHostsFile={{ known_hosts_ansible_file }}
   # One SSH connection for the whole run
