@@ -45,6 +45,12 @@ pihole_dns_entries:
 #   downloader.home.stechsolutions.ca -> docker.home.stechsolutions.ca
 #   downloader -> docker.home.stechsolutions.ca
 pihole_cname_entries:
+  - domain: "audiobookshelf.home.stechsolutions.ca"
+    target: "docker-01.home.stechsolutions.ca"
+    add_hostname: true
+  - domain: "chaptarr.home.stechsolutions.ca"
+    target: "docker-01.home.stechsolutions.ca"
+    add_hostname: true
   - domain: "ombi.home.stechsolutions.ca"
     target: "docker-01.home.stechsolutions.ca"
     add_hostname: true

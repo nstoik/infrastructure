@@ -55,6 +55,14 @@ docker_mounts_subfolders:
     dest: /home/{{ default_user }}/docker_mounts/media/plex
     mode: '0775'
     container_name: plex
+  - name: media_audiobookshelf_config
+    dest: /home/{{ default_user }}/docker_mounts/media/audiobookshelf/config
+    mode: '0775'
+    container_name: audiobookshelf
+  - name: media_audiobookshelf_metadata
+    dest: /home/{{ default_user }}/docker_mounts/media/audiobookshelf/metadata
+    mode: '0775'
+    container_name: audiobookshelf
 
 # docker container configuration files
 docker_configuration_files:
@@ -102,6 +110,12 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/downloader/sonarr/config.xml
     mode: '0664'
     container_name: sonarr
+  # chaptarr configuration file
+  - name: chaptarr_config.xml
+    src: "{{ inventory_dir }}/../../files/chaptarr/config.xml.j2"
+    dest: /home/{{ default_user }}/docker_mounts/downloader/chaptarr/config.xml
+    mode: '0664'
+    container_name: chaptarr
 
 docker_compose_subpath: "{{ inventory_dir }}/host_vars/docker-01.home.stechsolutions.ca/docker_compose"
 

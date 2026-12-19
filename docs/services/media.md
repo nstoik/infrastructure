@@ -16,10 +16,12 @@ The media services are accessible via the external webpage at [media.stechsoluti
 - `profilarr`: This service manages profiles for media management applications like Radarr and Sonarr. It helps in organizing and maintaining consistent settings across multiple applications.
 - `radarr`: This service manages movie downloads and organization. It integrates with download clients and indexers to automate the process of finding, downloading, and organizing movies.
 - `sonarr`: This service manages TV show downloads and organization. It integrates with download clients and indexers to automate the process of finding, downloading, and organizing TV shows.
+- `chaptarr`: This service manages audiobook and ebook downloads and organization. It is a Readarr fork (Readarr was retired in June 2025) that uses Prowlarr indexers and qBittorrent, imports into the audiobooks share and asks Audiobookshelf to rescan.
 - `tautulli`: This service monitors Plex Media Server activity and provides detailed statistics and notifications about media consumption.
 - `rewindarr`: [Rewindarr](https://github.com/RaunoT/rewindarr) shows Plex statistics from Tautulli and a yearly Spotify Wrapped style Rewind for each user. It's public at [rewind.stechsolutions.ca](https://rewind.stechsolutions.ca) (see [Rewindarr](#rewindarr)).
 - `ombi`: This service provides a user-friendly interface for requesting media on Plex Media Server. It allows users to request movies and TV shows, which can then be approved and added to the server.
 - `plex`: Plex Media Server hosting the media library (see Plex configuration below).
+- `audiobookshelf`: Audiobook, ebook and podcast server. Listeners use the AudioBooth iOS app or the web player; remote listeners reach it over Tailscale, not the public internet.
 - `tdarr`: This service is a media transcoding and management tool that helps optimize media files for better performance and compatibility.
 
 ## Configuration
@@ -86,6 +88,50 @@ Prowlarr is configured via its web interface.
 - **"Empty cookies returned by FlareSolverr"**: FlareSolverr could not solve the site's challenge. Disable the indexer if a working alternative exists.
 - **"Resource temporarily unavailable"** or **"Unable to connect to indexer ... DNS/SSL issues"**: a DNS lookup failed (the Alpine image fails if either the A or the AAAA query returns SERVFAIL). docker-01 resolves only through pihole-2, so check pihole-2.
 - **Indexers stay disabled after the cause is fixed**: Prowlarr backs off failing indexers for up to days. Use **Test All Indexers** on the Indexers page to clear the backoff on every indexer that passes. **System → Status** lists indexers that are still unavailable.
+
+### Chaptarr
+Chaptarr is configured via its web interface. Its `config.xml` is templated like Radarr and Sonarr, with the API key from `secret_chaptarr_api_key` (32 lowercase hex characters, eg. `openssl rand -hex 16`).
+- Access the web UI and set the initial username and password (stored in Bitwarden), using the same `External` then `Forms` switch as Radarr if needed.
+- Media Management:
+    - Root folder `/audiobooks/Audiobooks` for audiobooks and `/audiobooks/Ebooks` for ebooks.
+    - Include `{Narrator}` in the audiobook folder name, eg. `{Author Name}/{Book Title} {Narrator}`, so Audiobookshelf picks up narrators.
+- Add Download Client (qBittorrent VPN): host `qbittorrentvpn`, port `8080`.
+    - Category `chaptarr`, Post-Import Category `chaptarr-finished` (both defined in the qbit_manage config).
+    - Uncheck "Remove Completed".
+- Connect: add Audiobookshelf (host `audiobookshelf`, port `13378`, API key from Audiobookshelf) so imports trigger a library scan. Both containers share the `traefik` network.
+- In Prowlarr, add Chaptarr under Applications (it syncs like Readarr) with Chaptarr's API key, URL `http://chaptarr:8789`.
+- Add notifications using Ntfy, as for Radarr and Sonarr.
+- Chaptarr is beta software: keep the image pinned, back up `/config` before upgrades, and read release notes for steps such as Refresh Files or Retry Match.
+
+### Audiobookshelf
+Audiobookshelf is configured via its web interface. It runs as UID/GID 1000 on port 13378 inside the container.
+
+The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 100 GB quota) holds three sibling library folders. Library folders must not sit inside one another, or a library scans the others' files too.
+
+| Folder on the share | Library | Type |
+| --- | --- | --- |
+| `Audiobooks/` | Audiobooks | Book |
+| `Ebooks/` | Ebooks | Book |
+| `Podcasts/` | Podcasts | Podcast |
+
+**One-time migration (before the first scan):** books that were already on the share sit at its top level. Before creating the libraries:
+1. On the storage server, create `Audiobooks/`, `Ebooks/` and `Podcasts/` in `/mnt/zfs/storage3/audiobooks/`, owned by UID/GID 1000.
+2. Move the existing audiobooks into `Audiobooks/` and any ebooks into `Ebooks/`. A move within the dataset is instant; nothing is copied.
+3. Note any books not in `Author/Title` (or `Author/Series/Title`) folders; fix them after the first scan with Match, or let Chaptarr rename them.
+
+**Setup:**
+- Create the root user on first visit (stored in Bitwarden).
+- Create the three libraries above, pointing at `/audiobooks/Audiobooks`, `/audiobooks/Ebooks` and `/audiobooks/Podcasts`. Use Audible as the metadata provider for the audiobook library.
+- After the first scan, use Match (or batch Quick Match) to fill in missing narrators and covers.
+- Create an API key under Settings → API Keys, and store it as `secret_audiobookshelf_api_key` (homepage widget) and in Chaptarr's Connect settings.
+- Listener accounts: type **User**, not Admin. Allow downloads (for offline listening); leave delete and upload off. Give access to the libraries the listener should see.
+
+**Listening:** the AudioBooth iOS app (free) signs in to `https://audiobookshelf.home.stechsolutions.ca` with the listener's own account, so progress and bookmarks are kept per user. AirPlay works from the iOS Control Center or lock screen.
+
+**Remote access:** Audiobookshelf is not published through `docker-cloud-01`. Remote listeners join the tailnet instead (it had unauthenticated flaws in 2026, eg. CVE-2026-71209). For each listener:
+- Invite them as a member in the Tailscale admin console.
+- Add a grant for them to `10.10.5.24:443` (Traefik on docker-01) and port 53 on the Pi-holes (`10.10.1.11`, `10.10.5.11`), then back up the policy to [files/tailscale/](../../files/tailscale/).
+- In the Tailscale iOS app, enable VPN On Demand: Wi-Fi "Except On" the home network, cellular "Always".
 
 ### Profilarr
 Profilarr is configured via its web interface.

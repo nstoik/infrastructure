@@ -96,6 +96,12 @@ fileserver_nfs_mounts:
     docker_nfs_unit: mnt-nfs-music.mount
     options: defaults,_netdev
     state: mounted
+  - path: /mnt/nfs/audiobooks
+    server: storage.home.stechsolutions.ca
+    nfs_export: /export/audiobooks
+    docker_nfs_unit: mnt-nfs-audiobooks.mount
+    options: defaults,_netdev
+    state: mounted
 
 fileserver_nfs_exports:
   - src: /mnt/scratch/tdarr
