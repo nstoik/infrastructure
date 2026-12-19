@@ -152,3 +152,18 @@ secret_sonarr_api_key: change_me
 secret_tautulli_api_key: change_me
 secret_ombi_api_key: change_me
 secret_plex_api_key: change_me
+
+# Home Assistant (playbooks/homeassistant_config.yaml)
+# Values for the config repo's !secret names, written to secrets.yaml
+secret_homeassistant_secrets:
+  example_secret_name: change_me
+# The owner account's password. The setup creates the owner with it on a
+# fresh install, and logs in with it afterwards, so on an existing install it
+# must be the owner's real password.
+secret_homeassistant_owner_password: CHANGE_ME
+# Home location for Settings > System > General (decimal degrees; elevation
+# in metres). The setup refuses to run while any of these is CHANGE_ME.
+secret_homeassistant_location:
+  latitude: CHANGE_ME
+  longitude: CHANGE_ME
+  elevation: CHANGE_ME
