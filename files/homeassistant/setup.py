@@ -6,6 +6,11 @@ Run by playbooks/homeassistant_config.yaml inside the Home Assistant container
 so secrets never appear on a command line. The last line printed is a JSON
 summary: {"changed": [...]}. Nothing secret is printed.
 
+Trusting the proxy needs a restart, and under Home Assistant OS a restart
+replaces the container this runs in. So the setup stages the new HTTP settings
+and exits with status 3 ("restarting"); the playbook runs it again, and that
+run confirms (promotes) the settings once Home Assistant is back.
+
 Actions:
   setup   Onboard the owner if Home Assistant isn't onboarded yet (otherwise
           log in as the owner), finish any remaining onboarding steps, apply
@@ -41,6 +46,13 @@ def log(msg: str) -> None:
 
 class SetupError(Exception):
     pass
+
+
+class Restarting(Exception):
+    """Home Assistant is restarting to try new settings: run the setup again."""
+
+
+RESTARTING = 3
 
 
 async def wait_until_up(session: aiohttp.ClientSession, timeout: int = 600) -> None:
@@ -207,21 +219,21 @@ def proxies(values) -> list[str]:
     return sorted({str(ipaddress.ip_network(v, strict=False)) for v in values or []})
 
 
-async def wait_until_down(session: aiohttp.ClientSession, timeout: int = 60) -> None:
-    """Wait for the server to stop answering, so the old one isn't taken for the new one."""
+async def wait_until_running(ws: WS, timeout: int = 600) -> None:
+    """Wait until Home Assistant has finished starting.
+
+    The frontend answers before every integration is loaded; until then some
+    commands (analytics, for one) are still unknown.
+    """
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        try:
-            async with session.get(f"{URL}/manifest.json") as resp:
-                if resp.status != 200:
-                    return
-        except aiohttp.ClientError:
-            return
-        await asyncio.sleep(1)
+    while (await ws.call("get_config"))["state"] != "RUNNING":
+        if time.monotonic() > deadline:
+            raise SetupError(f"Home Assistant didn't finish starting within {timeout}s")
+        await asyncio.sleep(5)
 
 
-async def apply_http(session: aiohttp.ClientSession, ws: WS, tokens: dict) -> None:
-    """Trust the reverse proxy: configure on trial, restart, then promote."""
+async def apply_http(ws: WS) -> None:
+    """Trust the reverse proxy: configure on trial (restarts), then promote on the next run."""
     want = {
         "use_x_forwarded_for": P["http"]["use_x_forwarded_for"],
         "trusted_proxies": proxies(P["http"]["trusted_proxies"]),
@@ -237,26 +249,18 @@ async def apply_http(session: aiohttp.ClientSession, ws: WS, tokens: dict) -> No
     if matches(state["stable"]):
         return
     pending = state.get("pending")
-    trial_running = state["active_config_type"] == "pending" and matches(pending) and not pending.get("error")
-    if not trial_running:
+    if matches(pending) and pending.get("error"):
+        # Tried already and Home Assistant fell back to the stable settings
+        raise SetupError(f"the new HTTP settings failed to start: {pending.get('error_message')}")
+    if state["active_config_type"] != "pending" or not matches(pending):
         conf = {k: v for k, v in state["stable"].items() if k not in HTTP_META} | want
         result = await ws.call("http/config/configure", config=conf)
-        log("HTTP settings staged; Home Assistant is restarting to try them")
         if not result.get("restart"):
             raise SetupError("Home Assistant didn't restart for the new HTTP settings")
-        await wait_until_down(session)
-        await wait_until_up(session)
-    # The access token survives the restart (it's signed, and lasts 30 minutes)
-    async with WS(session, tokens["access_token"]) as ws:
-        state = await ws.call("http/config")
-        if state["active_config_type"] != "pending":
-            raise SetupError(
-                "the new HTTP settings didn't start (Home Assistant fell back to the previous ones): "
-                f"{(state.get('pending') or {}).get('error_message')}"
-            )
-        await ws.call("http/config/promote")
-        if not matches((await ws.call("http/config"))["stable"]):
-            raise SetupError("promoting the HTTP settings didn't take effect")
+        raise Restarting("HTTP settings staged; Home Assistant is restarting to try them")
+    await ws.call("http/config/promote")
+    if not matches((await ws.call("http/config"))["stable"]):
+        raise SetupError("promoting the HTTP settings didn't take effect")
     changed.append("HTTP: trusted proxies " + ", ".join(want["trusted_proxies"]))
 
 
@@ -274,15 +278,18 @@ async def main() -> int:
                     tokens = await onboard_owner(session)
                     steps = await onboarding_steps(session)
                 await finish_onboarding(session, tokens, steps)
-                # apply_http restarts Home Assistant last, so one connection does the rest
                 async with WS(session, tokens["access_token"]) as ws:
+                    await wait_until_running(ws)
                     await apply_core_config(ws)
                     await apply_analytics(ws)
-                    await apply_http(session, ws, tokens)
+                    # Last, since it may restart Home Assistant
+                    await apply_http(ws)
             elif P["action"] == "reload":
                 if not user_done:
                     raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
                 tokens = await log_in(session)
+                async with WS(session, tokens["access_token"]) as ws:
+                    await wait_until_running(ws)
                 async with session.post(
                     f"{URL}/api/services/homeassistant/reload_all", json={}, headers=bearer(tokens)
                 ) as resp:
@@ -291,6 +298,10 @@ async def main() -> int:
                 changed.append("reloaded YAML configuration")
             else:
                 raise SetupError(f"unknown action {P['action']}")
+        except Restarting as err:
+            log(str(err))
+            print(json.dumps({"changed": changed, "restarting": True}), flush=True)
+            return RESTARTING
         except SetupError as err:
             log(f"ERROR: {err}")
             print(json.dumps({"changed": changed, "error": str(err)}))

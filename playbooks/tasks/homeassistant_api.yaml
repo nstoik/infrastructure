@@ -28,6 +28,16 @@
       analytics: "{{ homeassistant_analytics }}"
       http: "{{ homeassistant_http }}"
   register: homeassistant_api
+  # Status 3: Home Assistant is restarting to try new HTTP settings, which
+  # replaces the container the script runs in. Run it again once it's back to
+  # confirm them; Home Assistant reverts them if that doesn't happen within
+  # 5 minutes. Also retry while the container is gone (docker exec fails, so
+  # there's no JSON summary).
+  until: >-
+    homeassistant_api.rc != 3 and
+    (homeassistant_api.stdout_lines | last | default('')) is match('{')
+  retries: 20
+  delay: 15
   # The password is in the task's arguments; the script itself prints
   # nothing secret, so its output is shown by the next task
   no_log: true
