@@ -5,7 +5,7 @@
 # Parameters (including the password) go in on stdin, never on a command line.
 #
 # Required inputs:
-#  homeassistant_api_action: setup, reload or registry
+#  homeassistant_api_action: setup, reload, registry or wait
 #  homeassistant_registry: for registry, the parsed registry/areas.yaml
 
 - name: "Run the Home Assistant API script: {{ homeassistant_api_action }}"

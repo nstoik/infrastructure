@@ -33,25 +33,6 @@
       tags:
         - homeassistant.setup
 
-    # The setup and reload run files/homeassistant/setup.py with this Python
-    - name: Check the controller's Python has aiohttp
-      ansible.builtin.command:
-        argv: ["{{ ansible_playbook_python }}", -c, import aiohttp]
-      changed_when: false
-      register: homeassistant_aiohttp
-      failed_when: false
-      tags:
-        - homeassistant.setup
-        - homeassistant.config
-
-    - name: Ask for aiohttp to be installed
-      ansible.builtin.fail:
-        msg: "Install aiohttp for Ansible's Python: pipx inject ansible-core aiohttp (see docs/SETUP.md)"
-      when: homeassistant_aiohttp.rc != 0
-      tags:
-        - homeassistant.setup
-        - homeassistant.config
-
     - name: Set up Home Assistant
       ansible.builtin.import_tasks:
         file: tasks/homeassistant_api.yaml
@@ -80,15 +61,16 @@
                 depth: 1
 
             # Floors, areas and labels live in Home Assistant's registry, not
-            # YAML, so they're created through the API (create-only)
+            # YAML, so they're set through the API: missing ones are created
+            # and missing floors filled in; nothing is renamed or deleted
             - name: Create the missing floors, areas and labels
               ansible.builtin.import_tasks:
                 file: tasks/homeassistant_api.yaml
               vars:
                 homeassistant_api_action: registry
-                homeassistant_registry: >-
-                  {{ lookup('ansible.builtin.file', homeassistant_build.path ~ '/config/' ~ homeassistant_registry_file) | from_yaml }}
-              when: (homeassistant_build.path ~ '/config/' ~ homeassistant_registry_file) is file
+                homeassistant_registry_path: "{{ homeassistant_build.path }}/config/{{ homeassistant_registry_file }}"
+                homeassistant_registry: "{{ lookup('ansible.builtin.file', homeassistant_registry_path) | from_yaml }}"
+              when: homeassistant_registry_path is file
 
             - name: Build secrets.yaml from the vault
               ansible.builtin.copy:
@@ -139,13 +121,13 @@
               when: "'RESULT=restart' in homeassistant_apply.stdout"
               changed_when: true
 
-            - name: Wait for Home Assistant to answer
-              ansible.builtin.uri:
-                url: http://{{ homeassistant_vm.network.ip }}:{{ homeassistant_vm.http_port }}/manifest.json
-              register: homeassistant_up
-              until: homeassistant_up.status == 200
-              retries: 30
-              delay: 10
+            # Fully started, not just answering: integrations load after the
+            # frontend is up
+            - name: Wait for Home Assistant to finish starting
+              ansible.builtin.import_tasks:
+                file: tasks/homeassistant_api.yaml
+              vars:
+                homeassistant_api_action: wait
               when: "'RESULT=restart' in homeassistant_apply.stdout"
           always:
             - name: Remove the build directory

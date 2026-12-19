@@ -24,6 +24,7 @@ Actions:
           confirms them. Each part only changes what differs, so a rerun is a
           no-op.
   reload  Log in and reload all YAML configuration (homeassistant.reload_all).
+  wait    Wait until Home Assistant has fully started (after a restart).
   registry
           Log in and create the floors, areas and labels from the config
           repo's registry/areas.yaml that Home Assistant doesn't have yet,
@@ -44,7 +45,13 @@ import sys
 import tempfile
 import time
 
-import aiohttp
+try:
+    import aiohttp
+except ImportError:
+    msg = "aiohttp is missing from Ansible's Python: pipx inject ansible-core aiohttp (see docs/SETUP.md)"
+    print(f"ERROR: {msg}")
+    print(json.dumps({"changed": [], "error": msg}))
+    sys.exit(1)
 
 P = json.load(sys.stdin)
 # The Host Home Assistant sees; requests go through the tunnel's socket
@@ -55,6 +62,8 @@ REDIRECT_URI = URL + "/?auth_callback=1"
 HTTP_META = ("created_at", "error", "error_message")
 
 changed: list[str] = []
+# Every login made, revoked before exiting
+logins: list[dict] = []
 
 
 def log(msg: str) -> None:
@@ -94,37 +103,40 @@ def ssh_tunnel(timeout: int = 30):
             proc.wait()
 
 
-async def wait_until_up(session: aiohttp.ClientSession, timeout: int = 600) -> None:
+async def poll(check, timeout: int, interval: float, failure: str) -> None:
+    """Await check() every interval seconds until it's true, or fail after timeout."""
+    deadline = time.monotonic() + timeout
+    while not await check():
+        if time.monotonic() > deadline:
+            raise SetupError(f"{failure} within {timeout}s")
+        await asyncio.sleep(interval)
+
+
+async def answers(session: aiohttp.ClientSession) -> bool:
+    """Whether the frontend is served (/manifest.json answers 200)."""
+    try:
+        async with session.get(f"{URL}/manifest.json") as resp:
+            return resp.status == 200
+    except aiohttp.ClientError:
+        return False
+
+
+async def wait_until_up(session: aiohttp.ClientSession) -> None:
     """Wait until the frontend is served, which means onboarding is set up too.
 
     The frontend depends on onboarding, so once /manifest.json answers,
     /api/onboarding answers if (and only if) onboarding isn't finished.
     """
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            async with session.get(f"{URL}/manifest.json") as resp:
-                if resp.status == 200:
-                    return
-        except aiohttp.ClientError:
-            pass
-        if time.monotonic() > deadline:
-            raise SetupError(f"Home Assistant didn't answer at {URL} within {timeout}s")
-        await asyncio.sleep(5)
+    await poll(lambda: answers(session), 600, 5, f"Home Assistant didn't answer at {URL}")
 
 
-async def wait_until_down(session: aiohttp.ClientSession, timeout: int = 120) -> None:
+async def wait_until_down(session: aiohttp.ClientSession) -> None:
     """Wait until the web server stops answering, so the old instance is gone."""
-    deadline = time.monotonic() + timeout
-    while True:
-        try:
-            async with session.get(f"{URL}/manifest.json") as resp:
-                await resp.read()
-        except aiohttp.ClientError:
-            return
-        if time.monotonic() > deadline:
-            raise SetupError(f"Home Assistant didn't stop within {timeout}s to restart")
-        await asyncio.sleep(1)
+
+    async def down() -> bool:
+        return not await answers(session)
+
+    await poll(down, 120, 1, "Home Assistant didn't stop to restart")
 
 
 async def onboarding_steps(session: aiohttp.ClientSession) -> list:
@@ -159,7 +171,9 @@ async def onboard_owner(session: aiohttp.ClientSession) -> dict:
             raise SetupError(f"creating the owner failed: HTTP {resp.status} {await resp.text()}")
         code = (await resp.json())["auth_code"]
     changed.append(f"onboarding: created owner {owner['username']}")
-    return await token_from_code(session, code)
+    tokens = await token_from_code(session, code)
+    logins.append(tokens)
+    return tokens
 
 
 async def log_in(session: aiohttp.ClientSession) -> dict:
@@ -183,7 +197,9 @@ async def log_in(session: aiohttp.ClientSession) -> dict:
             f"logging in as {owner['username']} failed ({result.get('errors') or result.get('type')}); "
             "check the owner username and password in the vault"
         )
-    return await token_from_code(session, result["result"])
+    tokens = await token_from_code(session, result["result"])
+    logins.append(tokens)
+    return tokens
 
 
 async def revoke(session: aiohttp.ClientSession, tokens: dict | None) -> None:
@@ -214,18 +230,6 @@ class WS:
 
     async def __aexit__(self, *exc):
         await self.ws.close()
-
-    async def wait_closed(self, timeout: int) -> None:
-        """Wait for Home Assistant to drop the connection (it's stopping)."""
-        with contextlib.suppress(asyncio.TimeoutError):
-            async with asyncio.timeout(timeout):
-                while not self.ws.closed:
-                    msg = await self.ws.receive()
-                    if msg.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED,
-                                    aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.ERROR):
-                        return
-                return
-        raise SetupError(f"Home Assistant didn't restart within {timeout}s")
 
     async def call(self, type_: str, **data):
         msg_id, self.next_id = self.next_id, self.next_id + 1
@@ -284,17 +288,17 @@ def proxies(values) -> list[str]:
     return sorted({str(ipaddress.ip_network(v, strict=False)) for v in values or []})
 
 
-async def wait_until_running(ws: WS, timeout: int = 600) -> None:
+async def wait_until_running(ws: WS) -> None:
     """Wait until Home Assistant has finished starting.
 
     The frontend answers before every integration is loaded; until then some
     commands (analytics, for one) are still unknown.
     """
-    deadline = time.monotonic() + timeout
-    while (await ws.call("get_config"))["state"] != "RUNNING":
-        if time.monotonic() > deadline:
-            raise SetupError(f"Home Assistant didn't finish starting within {timeout}s")
-        await asyncio.sleep(5)
+
+    async def running() -> bool:
+        return (await ws.call("get_config"))["state"] == "RUNNING"
+
+    await poll(running, 600, 5, "Home Assistant didn't finish starting")
 
 
 async def apply_http(ws: WS) -> bool:
@@ -328,7 +332,6 @@ async def apply_http(ws: WS) -> bool:
         if not result.get("restart"):
             raise SetupError("Home Assistant didn't restart for the new HTTP settings")
         log("HTTP settings staged; waiting for Home Assistant to restart with them")
-        await ws.wait_closed(timeout=120)
         return True
     await ws.call("http/config/promote")
     if not matches((await ws.call("http/config"))["stable"]):
@@ -395,21 +398,34 @@ async def apply_registry(ws: WS) -> None:
             changed.append(f"{what}: " + ", ".join(names))
 
 
-async def setup(session: aiohttp.ClientSession, logins: list) -> None:
+@contextlib.asynccontextmanager
+async def connect(session: aiohttp.ClientSession, onboard: bool = False):
+    """Log in as the owner and yield a websocket once Home Assistant is fully started.
+
+    With onboard, a fresh Home Assistant is onboarded first (creating the
+    owner) and any remaining onboarding steps are finished.
+    """
+    await wait_until_up(session)
+    steps = await onboarding_steps(session)
+    if not any(s["step"] == "user" and not s["done"] for s in steps):
+        tokens = await log_in(session)
+    elif onboard:
+        tokens = await onboard_owner(session)
+        steps = await onboarding_steps(session)
+    else:
+        raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
+    if onboard:
+        await finish_onboarding(session, tokens, steps)
+    async with WS(session, tokens["access_token"]) as ws:
+        await wait_until_running(ws)
+        yield ws
+
+
+async def setup(session: aiohttp.ClientSession) -> None:
     # Two passes at most: the second runs after Home Assistant restarts for
     # the HTTP settings, and confirms them.
     for _ in range(2):
-        await wait_until_up(session)
-        steps = await onboarding_steps(session)
-        if any(s["step"] == "user" and not s["done"] for s in steps):
-            tokens = await onboard_owner(session)
-            steps = await onboarding_steps(session)
-        else:
-            tokens = await log_in(session)
-        logins.append(tokens)
-        await finish_onboarding(session, tokens, steps)
-        async with WS(session, tokens["access_token"]) as ws:
-            await wait_until_running(ws)
+        async with connect(session, onboard=True) as ws:
             await apply_core_config(ws)
             await apply_analytics(ws)
             # Last, since it may restart Home Assistant
@@ -420,42 +436,29 @@ async def setup(session: aiohttp.ClientSession, logins: list) -> None:
     raise SetupError("the HTTP settings still weren't confirmed after the restart")
 
 
-async def log_in_running(session: aiohttp.ClientSession, logins: list) -> dict:
-    """Log in as the owner once Home Assistant is onboarded and fully started."""
-    await wait_until_up(session)
-    if any(s["step"] == "user" and not s["done"] for s in await onboarding_steps(session)):
-        raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
-    tokens = await log_in(session)
-    logins.append(tokens)
-    async with WS(session, tokens["access_token"]) as ws:
-        await wait_until_running(ws)
-    return tokens
-
-
-async def reload(session: aiohttp.ClientSession, logins: list) -> None:
-    tokens = await log_in_running(session, logins)
-    async with session.post(
-        f"{URL}/api/services/homeassistant/reload_all", json={}, headers=bearer(tokens)
-    ) as resp:
-        if resp.status != 200:
-            raise SetupError(f"reload failed: HTTP {resp.status}")
+async def reload(session: aiohttp.ClientSession) -> None:
+    async with connect(session) as ws:
+        await ws.call("call_service", domain="homeassistant", service="reload_all")
     changed.append("reloaded YAML configuration")
 
 
-async def registry(session: aiohttp.ClientSession, logins: list) -> None:
-    tokens = await log_in_running(session, logins)
-    async with WS(session, tokens["access_token"]) as ws:
+async def registry(session: aiohttp.ClientSession) -> None:
+    async with connect(session) as ws:
         await apply_registry(ws)
 
 
+async def wait(session: aiohttp.ClientSession) -> None:
+    async with connect(session):
+        pass
+
+
 async def run(sock: str) -> None:
-    actions = {"setup": setup, "reload": reload, "registry": registry}
+    actions = {"setup": setup, "reload": reload, "registry": registry, "wait": wait}
     if P["action"] not in actions:
         raise SetupError(f"unknown action {P['action']}")
-    logins: list = []
     async with aiohttp.ClientSession(connector=aiohttp.UnixConnector(path=sock)) as session:
         try:
-            await actions[P["action"]](session, logins)
+            await actions[P["action"]](session)
         finally:
             for tokens in logins:
                 await revoke(session, tokens)
