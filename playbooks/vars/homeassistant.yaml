@@ -63,6 +63,9 @@ homeassistant_http:
 # Config repo deploy (files/homeassistant/apply_config.sh)
 homeassistant_config_repo: git@github.com:nstoik/homeassistant-config.git
 homeassistant_config_version: main
+# Floors, areas and labels in the config repo, created by the deploy
+# (they live in Home Assistant's registry, so the file isn't copied)
+homeassistant_registry_file: registry/areas.yaml
 # Home Assistant's config dir on the OS (/config in its container)
 homeassistant_config_dir: /mnt/data/supervisor/homeassistant
 # The paths the deploy owns (passed to apply_config.sh)

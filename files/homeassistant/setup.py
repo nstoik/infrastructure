@@ -24,6 +24,10 @@ Actions:
           confirms them. Each part only changes what differs, so a rerun is a
           no-op.
   reload  Log in and reload all YAML configuration (homeassistant.reload_all).
+  registry
+          Log in and create the floors, areas and labels from the config
+          repo's registry/areas.yaml that Home Assistant doesn't have yet.
+          Create-only: nothing is renamed, moved or deleted.
 
 Logins are revoked before exiting, so runs don't pile up refresh tokens.
 """
@@ -331,6 +335,52 @@ async def apply_http(ws: WS) -> bool:
     return False
 
 
+def norm(name: str) -> str:
+    """Match names the way Home Assistant's registries do (case and spaces ignored)."""
+    return name.casefold().replace(" ", "")
+
+
+async def apply_registry(ws: WS) -> None:
+    """Create the missing floors, areas and labels; leave existing ones as they are."""
+    reg = P["registry"]
+    try:
+        floors = [(f["name"], f.get("level"), list(f.get("areas") or [])) for f in reg.get("floors") or []]
+        areas = [(a, name) for name, _, names in floors for a in names]
+        areas += [(a, None) for a in reg.get("areas_outside") or []]
+        labels = list(reg.get("labels") or [])
+    except (AttributeError, KeyError, TypeError) as err:
+        raise SetupError(f"registry/areas.yaml isn't in the expected shape: {err!r}") from err
+
+    created: dict[str, list[str]] = {"floors": [], "areas": [], "labels": []}
+    have_floors = {norm(f["name"]): f for f in await ws.call("config/floor_registry/list")}
+    for name, level, _ in floors:
+        if norm(name) not in have_floors:
+            have_floors[norm(name)] = await ws.call("config/floor_registry/create", name=name, level=level)
+            created["floors"].append(name)
+
+    have_areas = {norm(a["name"]): a for a in await ws.call("config/area_registry/list")}
+    for name, floor in areas:
+        floor_id = have_floors[norm(floor)]["floor_id"] if floor else None
+        area = have_areas.get(norm(name))
+        if area is None:
+            extra = {"floor_id": floor_id} if floor_id else {}
+            have_areas[norm(name)] = await ws.call("config/area_registry/create", name=name, **extra)
+            created["areas"].append(name)
+        elif area.get("floor_id") != floor_id:
+            log(f"left as is: area {area['name']} is on floor {area.get('floor_id')}, the file has {floor}")
+
+    have_labels = {norm(lb["name"]) for lb in await ws.call("config/label_registry/list")}
+    for name in labels:
+        if norm(name) not in have_labels:
+            await ws.call("config/label_registry/create", name=name)
+            have_labels.add(norm(name))
+            created["labels"].append(name)
+
+    for kind, names in created.items():
+        if names:
+            changed.append(f"{kind} created: " + ", ".join(names))
+
+
 async def setup(session: aiohttp.ClientSession, logins: list) -> None:
     # Two passes at most: the second runs after Home Assistant restarts for
     # the HTTP settings, and confirms them.
@@ -356,7 +406,8 @@ async def setup(session: aiohttp.ClientSession, logins: list) -> None:
     raise SetupError("the HTTP settings still weren't confirmed after the restart")
 
 
-async def reload(session: aiohttp.ClientSession, logins: list) -> None:
+async def log_in_running(session: aiohttp.ClientSession, logins: list) -> dict:
+    """Log in as the owner once Home Assistant is onboarded and fully started."""
     await wait_until_up(session)
     if any(s["step"] == "user" and not s["done"] for s in await onboarding_steps(session)):
         raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
@@ -364,6 +415,11 @@ async def reload(session: aiohttp.ClientSession, logins: list) -> None:
     logins.append(tokens)
     async with WS(session, tokens["access_token"]) as ws:
         await wait_until_running(ws)
+    return tokens
+
+
+async def reload(session: aiohttp.ClientSession, logins: list) -> None:
+    tokens = await log_in_running(session, logins)
     async with session.post(
         f"{URL}/api/services/homeassistant/reload_all", json={}, headers=bearer(tokens)
     ) as resp:
@@ -372,8 +428,14 @@ async def reload(session: aiohttp.ClientSession, logins: list) -> None:
     changed.append("reloaded YAML configuration")
 
 
+async def registry(session: aiohttp.ClientSession, logins: list) -> None:
+    tokens = await log_in_running(session, logins)
+    async with WS(session, tokens["access_token"]) as ws:
+        await apply_registry(ws)
+
+
 async def run(sock: str) -> None:
-    actions = {"setup": setup, "reload": reload}
+    actions = {"setup": setup, "reload": reload, "registry": registry}
     if P["action"] not in actions:
         raise SetupError(f"unknown action {P['action']}")
     logins: list = []

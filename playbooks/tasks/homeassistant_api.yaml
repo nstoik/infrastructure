@@ -5,7 +5,8 @@
 # Parameters (including the password) go in on stdin, never on a command line.
 #
 # Required inputs:
-#  homeassistant_api_action: setup or reload
+#  homeassistant_api_action: setup, reload or registry
+#  homeassistant_registry: for registry, the parsed registry/areas.yaml
 
 - name: "Run the Home Assistant API script: {{ homeassistant_api_action }}"
   ansible.builtin.command:
@@ -22,6 +23,7 @@
       core_config: "{{ homeassistant_core_config }}"
       analytics: "{{ homeassistant_analytics }}"
       http: "{{ homeassistant_http }}"
+      registry: "{{ homeassistant_registry | default({}) }}"
   register: homeassistant_api
   # The password is in the task's arguments; the script itself prints
   # nothing secret, so its output is shown by the next task

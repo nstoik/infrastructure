@@ -79,6 +79,17 @@
                 version: "{{ homeassistant_config_version }}"
                 depth: 1
 
+            # Floors, areas and labels live in Home Assistant's registry, not
+            # YAML, so they're created through the API (create-only)
+            - name: Create the missing floors, areas and labels
+              ansible.builtin.import_tasks:
+                file: tasks/homeassistant_api.yaml
+              vars:
+                homeassistant_api_action: registry
+                homeassistant_registry: >-
+                  {{ lookup('ansible.builtin.file', homeassistant_build.path ~ '/config/' ~ homeassistant_registry_file) | from_yaml }}
+              when: (homeassistant_build.path ~ '/config/' ~ homeassistant_registry_file) is file
+
             - name: Build secrets.yaml from the vault
               ansible.builtin.copy:
                 content: |
