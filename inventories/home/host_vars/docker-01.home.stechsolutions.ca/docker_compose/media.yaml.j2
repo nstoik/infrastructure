@@ -81,7 +81,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/Tautulli/Tautulli/releases"
   wrapperr:
-    image: ghcr.io/aunefyren/wrapperr:v3.4.0
+    image: ghcr.io/aunefyren/wrapperr:v3.4.1
     networks:
       - traefik
     container_name: wrapperr
@@ -111,7 +111,7 @@ services:
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/aunefyren/wrapperr/releases"
   rewindarr:
-    image: ghcr.io/raunot/rewindarr:5.19.0
+    image: ghcr.io/raunot/rewindarr:5.20.0
     networks:
       - traefik
     container_name: rewindarr
