@@ -146,6 +146,8 @@ secret_tududi_db_password: generate with 'openssl rand -hex 32'
 secret_homebox_api_key_pepper: generate with 'openssl rand -base64 48'
 
 # *arr secrets
+secret_audiobookshelf_api_key: change_me
+secret_chaptarr_api_key: change_me
 secret_prowlarr_api_key: change_me
 secret_radarr_api_key: change_me
 secret_sonarr_api_key: change_me

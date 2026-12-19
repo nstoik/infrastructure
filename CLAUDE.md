@@ -51,6 +51,7 @@ collections/                # Galaxy-installed collections (gitignored)
 files/                      # Jinja2 templates and static config files
   alertmanager/             # Alertmanager config (routes alerts to ntfy-alertmanager)
   apprise/                  # Apprise notification config
+  chaptarr/                 # Chaptarr (audiobook/ebook manager) config template
   grafana/provisioning/
     dashboards/             # Grafana dashboard provisioning config (points to dashboards_json/)
     dashboards_json/        # Auto-provisioned Grafana dashboard JSON files
