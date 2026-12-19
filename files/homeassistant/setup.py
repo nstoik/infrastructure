@@ -26,8 +26,10 @@ Actions:
   reload  Log in and reload all YAML configuration (homeassistant.reload_all).
   registry
           Log in and create the floors, areas and labels from the config
-          repo's registry/areas.yaml that Home Assistant doesn't have yet.
-          Create-only: nothing is renamed, moved or deleted.
+          repo's registry/areas.yaml that Home Assistant doesn't have yet,
+          and put existing areas that have no floor on the file's floor.
+          Nothing is renamed or deleted, and an area already on a floor
+          stays there.
 
 Logins are revoked before exiting, so runs don't pile up refresh tokens.
 """
@@ -341,7 +343,11 @@ def norm(name: str) -> str:
 
 
 async def apply_registry(ws: WS) -> None:
-    """Create the missing floors, areas and labels; leave existing ones as they are."""
+    """Create the missing floors, areas and labels, and fill in missing floors.
+
+    Existing ones are never renamed or deleted, and an area that's already on
+    a floor isn't moved.
+    """
     reg = P["registry"]
     try:
         floors = [(f["name"], f.get("level"), list(f.get("areas") or [])) for f in reg.get("floors") or []]
@@ -351,12 +357,17 @@ async def apply_registry(ws: WS) -> None:
     except (AttributeError, KeyError, TypeError) as err:
         raise SetupError(f"registry/areas.yaml isn't in the expected shape: {err!r}") from err
 
-    created: dict[str, list[str]] = {"floors": [], "areas": [], "labels": []}
+    done: dict[str, list[str]] = {
+        "floors created": [],
+        "areas created": [],
+        "floors set on areas": [],
+        "labels created": [],
+    }
     have_floors = {norm(f["name"]): f for f in await ws.call("config/floor_registry/list")}
     for name, level, _ in floors:
         if norm(name) not in have_floors:
             have_floors[norm(name)] = await ws.call("config/floor_registry/create", name=name, level=level)
-            created["floors"].append(name)
+            done["floors created"].append(name)
 
     have_areas = {norm(a["name"]): a for a in await ws.call("config/area_registry/list")}
     for name, floor in areas:
@@ -365,7 +376,10 @@ async def apply_registry(ws: WS) -> None:
         if area is None:
             extra = {"floor_id": floor_id} if floor_id else {}
             have_areas[norm(name)] = await ws.call("config/area_registry/create", name=name, **extra)
-            created["areas"].append(name)
+            done["areas created"].append(name)
+        elif floor_id and not area.get("floor_id"):
+            await ws.call("config/area_registry/update", area_id=area["area_id"], floor_id=floor_id)
+            done["floors set on areas"].append(f"{area['name']} ({floor})")
         elif area.get("floor_id") != floor_id:
             log(f"left as is: area {area['name']} is on floor {area.get('floor_id')}, the file has {floor}")
 
@@ -374,11 +388,11 @@ async def apply_registry(ws: WS) -> None:
         if norm(name) not in have_labels:
             await ws.call("config/label_registry/create", name=name)
             have_labels.add(norm(name))
-            created["labels"].append(name)
+            done["labels created"].append(name)
 
-    for kind, names in created.items():
+    for what, names in done.items():
         if names:
-            changed.append(f"{kind} created: " + ", ".join(names))
+            changed.append(f"{what}: " + ", ".join(names))
 
 
 async def setup(session: aiohttp.ClientSession, logins: list) -> None:
