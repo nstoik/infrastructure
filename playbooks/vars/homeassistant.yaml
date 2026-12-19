@@ -40,7 +40,7 @@ homeassistant_owner:
 homeassistant_core_config: >-
   {{ {
        'location_name': 'Home',
-       'time_zone': 'America/Resolute',
+       'time_zone': 'America/Edmonton',
        'country': 'CA',
        'currency': 'CAD',
        'unit_system': 'metric',
