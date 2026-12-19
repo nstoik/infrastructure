@@ -5,7 +5,7 @@ This is the documentation for media services in my infrastructure.
 - `docker-01.home.stechsolutions.ca`: This host runs docker containers for media services
 
 ## External Webpage and Access
-The media services are accessible via the external webpage at [media.stechsolutions.ca](https://media.stechsolutions.ca). Access to the services is managed through Traefik reverse proxy with authentication. The username is 'user' and the password is 'NelsonPlex123!'.
+The media services are accessible via the external webpage at [media.stechsolutions.ca](https://media.stechsolutions.ca). Access to the services is managed through Traefik reverse proxy with basic authentication. The username and password are stored in Bitwarden; the password hash is in the vault as `secret_traefik_homepage_media_password_hash`.
 
 ## Services
 - `downloader`: This service runs qBittorrent with VPN for downloading torrents securely. [qbittorrentvpn docker](https://github.com/nstoik/docker-qBittorrentvpn) is a forked version of an older image. This version focuses on using WireGuard for VPN connectivity.
