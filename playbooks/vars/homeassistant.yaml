@@ -36,7 +36,8 @@ homeassistant_owner:
   language: en
 # General settings (Settings > System > General), including the home
 # location from the vault (secret_homeassistant_location: latitude,
-# longitude, elevation).
+# longitude, elevation). America/Edmonton is Alberta time: UTC-6 all year,
+# with no daylight saving since Nov 1, 2026.
 homeassistant_core_config: >-
   {{ {
        'location_name': 'Home',
