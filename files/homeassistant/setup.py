@@ -1,37 +1,48 @@
 """Set up and manage Home Assistant through its own APIs.
 
-Run by playbooks/homeassistant_config.yaml inside the Home Assistant container
-(it has Python and aiohttp; the OS doesn't), talking to Home Assistant on
-127.0.0.1. Parameters arrive as one JSON line on stdin ahead of this script,
-so secrets never appear on a command line. The last line printed is a JSON
-summary: {"changed": [...]}. Nothing secret is printed.
+Run on the Ansible controller by playbooks/homeassistant_config.yaml, with
+the controller's Python (aiohttp is injected into the ansible-core pipx venv;
+see docs/SETUP.md). Home Assistant OS has no Python, so this can't run on the
+VM itself.
 
-Trusting the proxy needs a restart, and under Home Assistant OS a restart
-replaces the container this runs in. So the setup stages the new HTTP settings
-and exits with status 3 ("restarting"); the playbook runs it again, and that
-run confirms (promotes) the settings once Home Assistant is back.
+It reaches Home Assistant through an SSH tunnel to the VM: ssh forwards a
+Unix socket in a private temp folder to 127.0.0.1:<port> on the VM, so the
+owner password never crosses the network in plain HTTP and no other local
+user can use the tunnel. The tunnel is to the OS, not the Home Assistant
+container, so it survives Home Assistant restarting.
+
+Parameters arrive as JSON on stdin, so secrets never appear on a command
+line. The last line printed is a JSON summary: {"changed": [...]}. Nothing
+secret is printed.
 
 Actions:
   setup   Onboard the owner if Home Assistant isn't onboarded yet (otherwise
           log in as the owner), finish any remaining onboarding steps, apply
           the general settings and analytics choices, and trust the reverse
-          proxy. Each part only changes what differs, so a rerun is a no-op.
+          proxy. Trusting the proxy restarts Home Assistant with the new
+          settings on trial; the script waits for it to come back and
+          confirms them. Each part only changes what differs, so a rerun is a
+          no-op.
   reload  Log in and reload all YAML configuration (homeassistant.reload_all).
 
 Logins are revoked before exiting, so runs don't pile up refresh tokens.
 """
 
 import asyncio
+import contextlib
 import ipaddress
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import time
 
 import aiohttp
 
-# PARAMS is injected by the loader (see the playbook).
-P = PARAMS  # noqa: F821
-URL = P["url"].rstrip("/")
+P = json.load(sys.stdin)
+# The Host Home Assistant sees; requests go through the tunnel's socket
+URL = f"http://127.0.0.1:{P['port']}"
 CLIENT_ID = URL + "/"
 REDIRECT_URI = URL + "/?auth_callback=1"
 # Metadata fields in http/config's configs, not settings
@@ -48,11 +59,33 @@ class SetupError(Exception):
     pass
 
 
-class Restarting(Exception):
-    """Home Assistant is restarting to try new settings: run the setup again."""
-
-
-RESTARTING = 3
+@contextlib.contextmanager
+def ssh_tunnel(timeout: int = 30):
+    """Forward a private Unix socket to Home Assistant on the VM; yield its path."""
+    with tempfile.TemporaryDirectory(prefix="homeassistant-") as tmp:
+        sock = os.path.join(tmp, "ha.sock")
+        ssh, *args = P["ssh_args"]
+        # ssh uses the first value it gets for an option, so these win over
+        # the shared args: a tunnel of its own, not the playbook's shared
+        # connection, and fail if the forward can't be set up.
+        cmd = [ssh, "-N", "-o", "ControlMaster=no", "-o", "ControlPath=none",
+               "-o", "ExitOnForwardFailure=yes",
+               "-L", f"{sock}:127.0.0.1:{P['port']}", *args]
+        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.PIPE, text=True)
+        try:
+            deadline = time.monotonic() + timeout
+            while not os.path.exists(sock):
+                if proc.poll() is not None:
+                    err = proc.stderr.read().strip() or f"ssh exited with {proc.returncode}"
+                    raise SetupError(f"the SSH tunnel failed: {err}")
+                if time.monotonic() > deadline:
+                    raise SetupError(f"the SSH tunnel didn't come up within {timeout}s")
+                time.sleep(0.2)
+            yield sock
+        finally:
+            proc.terminate()
+            proc.wait()
 
 
 async def wait_until_up(session: aiohttp.ClientSession, timeout: int = 600) -> None:
@@ -72,6 +105,20 @@ async def wait_until_up(session: aiohttp.ClientSession, timeout: int = 600) -> N
         if time.monotonic() > deadline:
             raise SetupError(f"Home Assistant didn't answer at {URL} within {timeout}s")
         await asyncio.sleep(5)
+
+
+async def wait_until_down(session: aiohttp.ClientSession, timeout: int = 120) -> None:
+    """Wait until the web server stops answering, so the old instance is gone."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            async with session.get(f"{URL}/manifest.json") as resp:
+                await resp.read()
+        except aiohttp.ClientError:
+            return
+        if time.monotonic() > deadline:
+            raise SetupError(f"Home Assistant didn't stop within {timeout}s to restart")
+        await asyncio.sleep(1)
 
 
 async def onboarding_steps(session: aiohttp.ClientSession) -> list:
@@ -162,6 +209,18 @@ class WS:
     async def __aexit__(self, *exc):
         await self.ws.close()
 
+    async def wait_closed(self, timeout: int) -> None:
+        """Wait for Home Assistant to drop the connection (it's stopping)."""
+        with contextlib.suppress(asyncio.TimeoutError):
+            async with asyncio.timeout(timeout):
+                while not self.ws.closed:
+                    msg = await self.ws.receive()
+                    if msg.type in (aiohttp.WSMsgType.CLOSE, aiohttp.WSMsgType.CLOSED,
+                                    aiohttp.WSMsgType.CLOSING, aiohttp.WSMsgType.ERROR):
+                        return
+                return
+        raise SetupError(f"Home Assistant didn't restart within {timeout}s")
+
     async def call(self, type_: str, **data):
         msg_id, self.next_id = self.next_id, self.next_id + 1
         await self.ws.send_json({"id": msg_id, "type": type_, **data})
@@ -232,8 +291,13 @@ async def wait_until_running(ws: WS, timeout: int = 600) -> None:
         await asyncio.sleep(5)
 
 
-async def apply_http(ws: WS) -> None:
-    """Trust the reverse proxy: configure on trial (restarts), then promote on the next run."""
+async def apply_http(ws: WS) -> bool:
+    """Trust the reverse proxy. Returns True if Home Assistant is restarting.
+
+    Changing the settings restarts Home Assistant with them on trial (the
+    "pending" config); they have to be promoted once it's back, or it reverts
+    them after 5 minutes.
+    """
     want = {
         "use_x_forwarded_for": P["http"]["use_x_forwarded_for"],
         "trusted_proxies": proxies(P["http"]["trusted_proxies"]),
@@ -247,7 +311,7 @@ async def apply_http(ws: WS) -> None:
 
     state = await ws.call("http/config")
     if matches(state["stable"]):
-        return
+        return False
     pending = state.get("pending")
     if matches(pending) and pending.get("error"):
         # Tried already and Home Assistant fell back to the stable settings
@@ -257,61 +321,82 @@ async def apply_http(ws: WS) -> None:
         result = await ws.call("http/config/configure", config=conf)
         if not result.get("restart"):
             raise SetupError("Home Assistant didn't restart for the new HTTP settings")
-        raise Restarting("HTTP settings staged; Home Assistant is restarting to try them")
+        log("HTTP settings staged; waiting for Home Assistant to restart with them")
+        await ws.wait_closed(timeout=120)
+        return True
     await ws.call("http/config/promote")
     if not matches((await ws.call("http/config"))["stable"]):
         raise SetupError("promoting the HTTP settings didn't take effect")
     changed.append("HTTP: trusted proxies " + ", ".join(want["trusted_proxies"]))
+    return False
 
 
-async def main() -> int:
-    tokens = None
-    async with aiohttp.ClientSession() as session:
-        try:
-            await wait_until_up(session)
+async def setup(session: aiohttp.ClientSession, logins: list) -> None:
+    # Two passes at most: the second runs after Home Assistant restarts for
+    # the HTTP settings, and confirms them.
+    for _ in range(2):
+        await wait_until_up(session)
+        steps = await onboarding_steps(session)
+        if any(s["step"] == "user" and not s["done"] for s in steps):
+            tokens = await onboard_owner(session)
             steps = await onboarding_steps(session)
-            user_done = not any(s["step"] == "user" and not s["done"] for s in steps)
-            if P["action"] == "setup":
-                if user_done:
-                    tokens = await log_in(session)
-                else:
-                    tokens = await onboard_owner(session)
-                    steps = await onboarding_steps(session)
-                await finish_onboarding(session, tokens, steps)
-                async with WS(session, tokens["access_token"]) as ws:
-                    await wait_until_running(ws)
-                    await apply_core_config(ws)
-                    await apply_analytics(ws)
-                    # Last, since it may restart Home Assistant
-                    await apply_http(ws)
-            elif P["action"] == "reload":
-                if not user_done:
-                    raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
-                tokens = await log_in(session)
-                async with WS(session, tokens["access_token"]) as ws:
-                    await wait_until_running(ws)
-                async with session.post(
-                    f"{URL}/api/services/homeassistant/reload_all", json={}, headers=bearer(tokens)
-                ) as resp:
-                    if resp.status != 200:
-                        raise SetupError(f"reload failed: HTTP {resp.status}")
-                changed.append("reloaded YAML configuration")
-            else:
-                raise SetupError(f"unknown action {P['action']}")
-        except Restarting as err:
-            log(str(err))
-            print(json.dumps({"changed": changed, "restarting": True}), flush=True)
-            return RESTARTING
-        except SetupError as err:
-            log(f"ERROR: {err}")
-            print(json.dumps({"changed": changed, "error": str(err)}))
-            return 1
+        else:
+            tokens = await log_in(session)
+        logins.append(tokens)
+        await finish_onboarding(session, tokens, steps)
+        async with WS(session, tokens["access_token"]) as ws:
+            await wait_until_running(ws)
+            await apply_core_config(ws)
+            await apply_analytics(ws)
+            # Last, since it may restart Home Assistant
+            restarting = await apply_http(ws)
+        if not restarting:
+            return
+        await wait_until_down(session)
+    raise SetupError("the HTTP settings still weren't confirmed after the restart")
+
+
+async def reload(session: aiohttp.ClientSession, logins: list) -> None:
+    await wait_until_up(session)
+    if any(s["step"] == "user" and not s["done"] for s in await onboarding_steps(session)):
+        raise SetupError("Home Assistant isn't onboarded yet; run the setup first")
+    tokens = await log_in(session)
+    logins.append(tokens)
+    async with WS(session, tokens["access_token"]) as ws:
+        await wait_until_running(ws)
+    async with session.post(
+        f"{URL}/api/services/homeassistant/reload_all", json={}, headers=bearer(tokens)
+    ) as resp:
+        if resp.status != 200:
+            raise SetupError(f"reload failed: HTTP {resp.status}")
+    changed.append("reloaded YAML configuration")
+
+
+async def run(sock: str) -> None:
+    actions = {"setup": setup, "reload": reload}
+    if P["action"] not in actions:
+        raise SetupError(f"unknown action {P['action']}")
+    logins: list = []
+    async with aiohttp.ClientSession(connector=aiohttp.UnixConnector(path=sock)) as session:
+        try:
+            await actions[P["action"]](session, logins)
         finally:
-            await revoke(session, tokens)
+            for tokens in logins:
+                await revoke(session, tokens)
+
+
+def main() -> int:
+    try:
+        with ssh_tunnel() as sock:
+            asyncio.run(run(sock))
+    except (SetupError, aiohttp.ClientError) as err:
+        log(f"ERROR: {err}")
+        print(json.dumps({"changed": changed, "error": str(err)}))
+        return 1
     for item in changed:
         log(f"changed: {item}")
     print(json.dumps({"changed": changed}))
     return 0
 
 
-sys.exit(asyncio.run(main()))
+sys.exit(main())

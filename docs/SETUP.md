@@ -14,7 +14,7 @@ Install Ansible and required tools via Pipx:
 
 ```bash
 pipx install ansible-core
-pipx inject ansible-core boto3 botocore jmespath
+pipx inject ansible-core aiohttp boto3 botocore jmespath
 pipx install ansible-lint
 pipx inject ansible-lint jmespath
 pipx install yamllint

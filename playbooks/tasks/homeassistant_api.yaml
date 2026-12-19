@@ -1,43 +1,28 @@
 ---
-# Run files/homeassistant/setup.py inside the Home Assistant container.
-# Parameters (including the owner password) go in on stdin ahead of the
-# script, never on a command line.
+# Run files/homeassistant/setup.py on the controller. It reaches Home
+# Assistant through its own SSH tunnel to the VM, so the owner password stays
+# off the network, and the run carries on through a Home Assistant restart.
+# Parameters (including the password) go in on stdin, never on a command line.
 #
 # Required inputs:
 #  homeassistant_api_action: setup or reload
 
 - name: "Run the Home Assistant API script: {{ homeassistant_api_action }}"
   ansible.builtin.command:
-    argv: >-
-      {{ homeassistant_ssh_args + ['docker exec -i homeassistant python3 -c '
-         ~ (homeassistant_api_loader | quote)] }}
-    # One line of JSON parameters, then the script
-    stdin: |
-      {{ homeassistant_api_params | to_json }}
-      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../files/homeassistant/setup.py') }}
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/../files/homeassistant/setup.py"
+    stdin: "{{ homeassistant_api_params | to_json }}"
   vars:
-    homeassistant_api_loader: >-
-      import sys, json;
-      p = json.loads(sys.stdin.readline());
-      exec(compile(sys.stdin.read(), 'setup.py', 'exec'), {'__name__': '__main__', 'PARAMS': p})
     homeassistant_api_params:
       action: "{{ homeassistant_api_action }}"
-      url: http://127.0.0.1:{{ homeassistant_vm.http_port }}
+      ssh_args: "{{ homeassistant_ssh_args }}"
+      port: "{{ homeassistant_vm.http_port }}"
       owner: "{{ homeassistant_owner }}"
       core_config: "{{ homeassistant_core_config }}"
       analytics: "{{ homeassistant_analytics }}"
       http: "{{ homeassistant_http }}"
   register: homeassistant_api
-  # Status 3: Home Assistant is restarting to try new HTTP settings, which
-  # replaces the container the script runs in. Run it again once it's back to
-  # confirm them; Home Assistant reverts them if that doesn't happen within
-  # 5 minutes. Also retry while the container is gone (docker exec fails, so
-  # there's no JSON summary).
-  until: >-
-    homeassistant_api.rc != 3 and
-    (homeassistant_api.stdout_lines | last | default('')) is match('{')
-  retries: 20
-  delay: 15
   # The password is in the task's arguments; the script itself prints
   # nothing secret, so its output is shown by the next task
   no_log: true

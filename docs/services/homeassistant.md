@@ -11,7 +11,7 @@ Home Assistant OS runs as VM 356 on pve3; see the "Appliance VMs" section of [pr
 
 ## Initial setup
 
-`playbooks/homeassistant_config.yaml` sets Home Assistant up first (tag `homeassistant.setup`), then deploys the config repo (tag `homeassistant.config`). The setup runs `files/homeassistant/setup.py` inside the Home Assistant container, through its own APIs, and only changes what differs, so reruns change nothing:
+`playbooks/homeassistant_config.yaml` sets Home Assistant up first (tag `homeassistant.setup`), then deploys the config repo (tag `homeassistant.config`). The setup runs `files/homeassistant/setup.py` on the controller with Ansible's Python (it needs `aiohttp`; see [SETUP.md](../SETUP.md)). It talks to Home Assistant's own APIs through an SSH tunnel to the VM, so the owner password never crosses the network in plain HTTP, and it only changes what differs, so reruns change nothing:
 
 1. **Owner account:** on a fresh install it does the onboarding, creating the owner from `homeassistant_owner` (`playbooks/vars/homeassistant.yaml`) with `secret_homeassistant_owner_password`. Once onboarded, it logs in as the owner instead, so the vault password must stay the owner's real password.
 2. **General settings and analytics:** name, time zone, country, currency, units and language from `homeassistant_core_config`, plus the home location from `secret_homeassistant_location` (required); analytics from `homeassistant_analytics`.
@@ -44,4 +44,4 @@ Since 2026, Home Assistant keeps its HTTP server settings in its own storage (**
 - **Use X-Forwarded-For:** on
 - **Trusted proxies:** `10.10.5.27` (docker-02; Home Assistant sees Traefik's requests from this address)
 
-Changing them restarts Home Assistant with the new settings on trial; the setup waits for it to come back and confirms them. If Home Assistant can't start with them, or the confirm never arrives, it reverts to the previous settings by itself after 5 minutes, and the playbook fails.
+Changing them restarts Home Assistant with the new settings on trial; the setup waits for it to come back and confirms them in the same run (its tunnel is to the OS, so it isn't cut off by the restart). If Home Assistant can't start with them, or the confirm never arrives, it reverts to the previous settings by itself after 5 minutes, and the playbook fails.

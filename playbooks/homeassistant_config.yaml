@@ -33,6 +33,25 @@
       tags:
         - homeassistant.setup
 
+    # The setup and reload run files/homeassistant/setup.py with this Python
+    - name: Check the controller's Python has aiohttp
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", -c, import aiohttp]
+      changed_when: false
+      register: homeassistant_aiohttp
+      failed_when: false
+      tags:
+        - homeassistant.setup
+        - homeassistant.config
+
+    - name: Ask for aiohttp to be installed
+      ansible.builtin.fail:
+        msg: "Install aiohttp for Ansible's Python: pipx inject ansible-core aiohttp (see docs/SETUP.md)"
+      when: homeassistant_aiohttp.rc != 0
+      tags:
+        - homeassistant.setup
+        - homeassistant.config
+
     - name: Set up Home Assistant
       ansible.builtin.import_tasks:
         file: tasks/homeassistant_api.yaml
