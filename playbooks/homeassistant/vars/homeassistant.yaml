@@ -1,0 +1,79 @@
+---
+# Settings for playbooks/homeassistant/homeassistant_config.yaml (Home Assistant OS VM).
+# Secrets come from the vault: secret_homeassistant_owner_password,
+# secret_homeassistant_location and secret_homeassistant_secrets.
+
+homeassistant_vm: >-
+  {{ hostvars[groups['proxmox_nodes'][0]].proxmox_appliance_vms
+     | selectattr('name', 'equalto', 'homeassistant') | first }}
+homeassistant_ssh_args:
+  - ssh
+  - -p
+  - "22222"
+  - -o
+  - BatchMode=yes
+  - -o
+  # Only trust the host key proxmox_vms_add.yaml put in known_hosts_ansible
+  - StrictHostKeyChecking=yes
+  - -o
+  - UserKnownHostsFile={{ known_hosts_ansible_file }}
+  # One SSH connection for the whole run
+  - -o
+  - ControlMaster=auto
+  - -o
+  - ControlPath=/tmp/ansible-homeassistant-%C
+  - -o
+  - ControlPersist=60
+  - root@{{ homeassistant_vm.network.ip }}
+
+# Initial setup (files/homeassistant/setup.py). The owner is created on a
+# fresh install (onboarding) and used to log in afterwards, so the vault
+# password must match the owner's real password.
+homeassistant_owner:
+  name: Nelson Stoik
+  username: nelson
+  password: "{{ secret_homeassistant_owner_password }}"
+  language: en
+# General settings (Settings > System > General), including the home
+# location from the vault (secret_homeassistant_location: latitude,
+# longitude, elevation). America/Edmonton is Alberta time: UTC-6 all year,
+# with no daylight saving since Nov 1, 2026.
+homeassistant_core_config: >-
+  {{ {
+       'location_name': 'Home',
+       'time_zone': 'America/Edmonton',
+       'country': 'CA',
+       'currency': 'CAD',
+       'unit_system': 'metric',
+       'language': 'en',
+     } | combine(secret_homeassistant_location) }}
+homeassistant_analytics:
+  base: true
+  usage: true
+  statistics: true
+  diagnostics: false
+  snapshots: false
+# Reverse proxies whose X-Forwarded-For Home Assistant accepts: Traefik on
+# docker-02. Stored by Home Assistant (Settings > System > Network), not YAML.
+homeassistant_http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    - "{{ hostvars['docker-02.home.stechsolutions.ca'].network.ip }}"
+
+# Config repo deploy (files/homeassistant/apply_config.sh)
+homeassistant_config_repo: git@github.com:nstoik/homeassistant-config.git
+homeassistant_config_version: main
+# Floors, areas and labels in the config repo, created by the deploy
+# (they live in Home Assistant's registry, so the file isn't copied)
+homeassistant_registry_file: registry/areas.yaml
+# Home Assistant's config dir on the OS (/config in its container)
+homeassistant_config_dir: /mnt/data/supervisor/homeassistant
+# The paths the deploy owns (passed to apply_config.sh)
+homeassistant_managed_paths:
+  - configuration.yaml
+  - secrets.yaml
+  - automations
+  - scripts
+  - packages
+  - dashboards
+  - themes
