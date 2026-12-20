@@ -1,6 +1,6 @@
 #!/bin/sh
 # Apply a Home Assistant config bundle on Home Assistant OS. Run over SSH by
-# playbooks/homeassistant_config.yaml (the OS has no Python, so this isn't an
+# playbooks/homeassistant/homeassistant_config.yaml (the OS has no Python, so this isn't an
 # Ansible module). POSIX sh: the OS shell is BusyBox.
 #
 # Usage: sh -s -- <config dir> <bundle.tar.gz> "<managed paths>" < apply_config.sh

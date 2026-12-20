@@ -1,6 +1,6 @@
 """Set up and manage Home Assistant through its own APIs.
 
-Run on the Ansible controller by playbooks/homeassistant_config.yaml, with
+Run on the Ansible controller by playbooks/homeassistant/homeassistant_config.yaml, with
 the controller's Python (aiohttp is injected into the ansible-core pipx venv;
 see docs/SETUP.md). Home Assistant OS has no Python, so this can't run on the
 VM itself.

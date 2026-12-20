@@ -12,7 +12,7 @@
   ansible.builtin.command:
     argv:
       - "{{ ansible_playbook_python }}"
-      - "{{ playbook_dir }}/../files/homeassistant/setup.py"
+      - "{{ playbook_dir }}/../../files/homeassistant/setup.py"
     stdin: "{{ homeassistant_api_params | to_json }}"
   vars:
     homeassistant_api_params:

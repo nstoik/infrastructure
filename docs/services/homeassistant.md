@@ -11,9 +11,9 @@ Home Assistant OS runs as VM 356 on pve3; see the "Appliance VMs" section of [pr
 
 ## Initial setup
 
-`playbooks/homeassistant_config.yaml` sets Home Assistant up first (tag `homeassistant.setup`), then deploys the config repo (tag `homeassistant.config`). The setup runs `files/homeassistant/setup.py` on the controller with Ansible's Python (it needs `aiohttp`; see [SETUP.md](../SETUP.md)). It talks to Home Assistant's own APIs through an SSH tunnel to the VM, so the owner password never crosses the network in plain HTTP, and it only changes what differs, so reruns change nothing:
+`playbooks/homeassistant/homeassistant_config.yaml` sets Home Assistant up first (tag `homeassistant.setup`), then deploys the config repo (tag `homeassistant.config`). The setup runs `files/homeassistant/setup.py` on the controller with Ansible's Python (it needs `aiohttp`; see [SETUP.md](../SETUP.md)). It talks to Home Assistant's own APIs through an SSH tunnel to the VM, so the owner password never crosses the network in plain HTTP, and it only changes what differs, so reruns change nothing:
 
-1. **Owner account:** on a fresh install it does the onboarding, creating the owner from `homeassistant_owner` (`playbooks/vars/homeassistant.yaml`) with `secret_homeassistant_owner_password`. Once onboarded, it logs in as the owner instead, so the vault password must stay the owner's real password.
+1. **Owner account:** on a fresh install it does the onboarding, creating the owner from `homeassistant_owner` (`playbooks/homeassistant/vars/homeassistant.yaml`) with `secret_homeassistant_owner_password`. Once onboarded, it logs in as the owner instead, so the vault password must stay the owner's real password.
 2. **General settings and analytics:** name, time zone, country, currency, units and language from `homeassistant_core_config`, plus the home location from `secret_homeassistant_location` (required); analytics from `homeassistant_analytics`.
 3. **Reverse proxy:** turns on X-Forwarded-For and trusts `homeassistant_http.trusted_proxies` (see [HTTPS and the reverse proxy](#https-and-the-reverse-proxy)).
 
@@ -24,7 +24,7 @@ It logs out (revokes its login) before exiting, so no long-lived token is needed
 Automations, scripts, packages and dashboards live in the config repo. Deploy them with:
 
 ```bash
-ansible-playbook playbooks/homeassistant_config.yaml
+ansible-playbook playbooks/homeassistant/homeassistant_config.yaml
 ```
 
 Home Assistant OS has no Python, so the playbook runs on the controller. It connects with SSH as root on port 22222 and only trusts the host key that `proxmox_vms_add.yaml` adds to `known_hosts_ansible`. If it fails with "Host key verification failed", run that playbook first.

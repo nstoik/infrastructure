@@ -6,8 +6,8 @@
 #
 # Home Assistant answers proxied requests with 400 until docker-02
 # (10.10.5.27) is a trusted proxy in its HTTP settings, which since 2026 are
-# stored by Home Assistant, not in YAML. playbooks/homeassistant_config.yaml
-# sets them (homeassistant_http in playbooks/vars/homeassistant.yaml).
+# stored by Home Assistant, not in YAML. playbooks/homeassistant/homeassistant_config.yaml
+# sets them (homeassistant_http in playbooks/homeassistant/vars/homeassistant.yaml).
 http:
   routers:
     homeassistant-router:

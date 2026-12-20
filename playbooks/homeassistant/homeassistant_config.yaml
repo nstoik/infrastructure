@@ -2,9 +2,9 @@
 # Set up Home Assistant on the Home Assistant OS VM (tag homeassistant.setup:
 # owner account, general settings, trusted proxy), then deploy the config repo
 # to it (tag homeassistant.config). How it works: docs/services/homeassistant.md.
-# Settings: playbooks/vars/homeassistant.yaml.
+# Settings: playbooks/homeassistant/vars/homeassistant.yaml.
 #
-#   ansible-playbook playbooks/homeassistant_config.yaml
+#   ansible-playbook playbooks/homeassistant/homeassistant_config.yaml
 
 - name: Set up and configure Home Assistant
   hosts: localhost
@@ -76,7 +76,7 @@
               ansible.builtin.copy:
                 content: |
                   # Built from secret_homeassistant_secrets in the Ansible vault by
-                  # playbooks/homeassistant_config.yaml. Don't edit on the VM.
+                  # playbooks/homeassistant/homeassistant_config.yaml. Don't edit on the VM.
                   {{ secret_homeassistant_secrets | default({}) | to_nice_yaml(indent=2) }}
                 dest: "{{ homeassistant_build.path }}/config/secrets.yaml"
                 mode: '0600'
@@ -104,7 +104,7 @@
                 argv: >-
                   {{ homeassistant_ssh_args + ['sh', '-s', '--', homeassistant_config_dir,
                      '/tmp/homeassistant-config.tar.gz', (homeassistant_managed_paths | join(' ')) | quote] }}
-                stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../files/homeassistant/apply_config.sh') }}"
+                stdin: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../../files/homeassistant/apply_config.sh') }}"
               register: homeassistant_apply
               changed_when: "'RESULT=unchanged' not in homeassistant_apply.stdout"
 

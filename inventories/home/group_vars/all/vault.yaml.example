@@ -153,7 +153,7 @@ secret_tautulli_api_key: change_me
 secret_ombi_api_key: change_me
 secret_plex_api_key: change_me
 
-# Home Assistant (playbooks/homeassistant_config.yaml)
+# Home Assistant (playbooks/homeassistant/homeassistant_config.yaml)
 # Values for the config repo's !secret names, written to secrets.yaml
 secret_homeassistant_secrets:
   example_secret_name: change_me
