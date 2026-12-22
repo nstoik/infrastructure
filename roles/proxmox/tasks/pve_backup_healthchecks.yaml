@@ -13,10 +13,10 @@
 
 # Clone the proxmox_backup_healthchecks repository
 - name: Clone proxmox_backup_healthchecks repository
-  ansible.builtin.git:  # noqa: latest
+  ansible.builtin.git:
     repo: "{{ proxmox_backup_healthchecks_repo }}"
     dest: "{{ proxmox_backup_healthchecks_dest }}"
-    update: true
+    version: "{{ proxmox_backup_healthchecks_version }}"
 
 # Ensure the directory for healthchecks is created
 - name: Ensure the directory for healthchecks is created

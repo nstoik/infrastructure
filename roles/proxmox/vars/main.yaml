@@ -2,6 +2,10 @@
 # vars file
 
 proxmox_backup_healthchecks_repo: https://github.com/cmbcbe/proxmox_backup_healthchecks
+# Pinned upstream commit (no releases or tags). 5dd0506 (2026-04-17) makes
+# Healthchecks errors warnings, so a slow or down Healthchecks no longer aborts
+# the backup job; guest check slugs also drop the node name.
+proxmox_backup_healthchecks_version: 5dd0506f90d8b1cc34011d62f9e26d5e2f291aca
 proxmox_backup_healthchecks_dest: /home/{{ default_user }}/proxmox_backup_healthchecks
 proxmox_backup_healthchecks_base_domain: "https://hc.stechsolutions.ca"
 proxmox_backup_healthchecks_deps:
