@@ -175,6 +175,5 @@ base_swap_file:
 # zram compressed swap
 base_zram_setup: false
 base_zram_size_percent: 25
-# optional vm.swappiness; zram is cheaper to swap to than disk, so a higher
-# value (e.g. 100) suits it. Empty leaves the kernel default.
-base_zram_swappiness: ""
+# optional vm.swappiness (e.g. 100 suits zram); null leaves the kernel default
+base_zram_swappiness: null

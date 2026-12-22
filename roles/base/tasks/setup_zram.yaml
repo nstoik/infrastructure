@@ -11,25 +11,39 @@
     - base
     - base.zram
   block:
-    # The zram module is in linux-modules-extra, which no meta package pulls in
-    # on its own, so install it for every installed kernel (not only the one
-    # running): a kernel installed by apt boots with its zram module.
-    - name: List the installed kernels
-      ansible.builtin.command:
-        cmd: dpkg-query -W -f='${Status} ${Package}\n' 'linux-image-[0-9]*'
-      register: base_zram_kernels
+    # The zram module is in linux-modules-extra-<kernel>. The linux-image-virtual
+    # kernel (cloud and VM images) doesn't pull it in, so a kernel installed by
+    # unattended-upgrades would boot without zram. linux-image-extra-virtual
+    # brings the matching extras with every new kernel. It's skipped when the
+    # kernel package is held, because it would install a newer kernel; a held
+    # host gets no new kernels, so the running kernel's extras are enough.
+    # uname, not ansible_facts: the base role may have rebooted into a new kernel
+    - name: Get the running kernel
+      ansible.builtin.command: uname -r
+      register: base_zram_kernel
       changed_when: false
 
-    - name: Install zram-tools and the kernels' extra modules
+    - name: Check whether linux-image-virtual is installed
+      ansible.builtin.command: dpkg-query -W -f=${db:Status-Status} linux-image-virtual
+      register: base_zram_virtual
+      changed_when: false
+      failed_when: false
+
+    - name: List held packages
+      ansible.builtin.command: apt-mark showhold
+      register: base_zram_holds
+      changed_when: false
+
+    - name: Install zram-tools and the kernel's extra modules
       ansible.builtin.apt:
-        name: "{{ ['zram-tools'] + base_zram_kernel_extras }}"
+        name: "{{ ['zram-tools', 'linux-modules-extra-' ~ base_zram_kernel.stdout]
+                  + (['linux-image-extra-virtual'] if base_zram_track_kernels else []) }}"
         state: present
+        install_recommends: false
       vars:
-        base_zram_kernel_extras: >-
-          {{ base_zram_kernels.stdout_lines
-             | select('match', '^install ok installed ')
-             | map('regex_replace', '^.* linux-image-', 'linux-modules-extra-')
-             | list }}
+        base_zram_track_kernels: >-
+          {{ base_zram_virtual.stdout == 'installed'
+             and 'linux-image-virtual' not in base_zram_holds.stdout_lines }}
 
     - name: Configure zram size
       ansible.builtin.lineinfile:
@@ -43,7 +57,7 @@
         name: vm.swappiness
         value: "{{ base_zram_swappiness }}"
         sysctl_file: /etc/sysctl.d/90-zram.conf
-      when: base_zram_swappiness | string | length > 0
+      when: base_zram_swappiness is not none
 
     - name: Ensure zramswap service is enabled and started
       ansible.builtin.systemd:

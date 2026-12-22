@@ -147,4 +147,4 @@ The daily backup job (`backup-daily`) runs `/usr/local/bin/vzdump-hook-script.py
 ansible-playbook playbooks/proxmox/pve_hosts.yaml --limit=<pve host> --tags=proxmox.pve.backup.healthchecks
 ```
 
-Since `5dd0506`, a Healthchecks error (timeout, 5xx) is only a warning, so the backups still run and the missed ping shows up as a DOWN check. Before it, a slow Healthchecks aborted the whole job (Dec 22, 2026). That commit also dropped the node name from guest check slugs, so moving to it left the old guest checks stale: delete them in Healthchecks after the first backup.
+Since `5dd0506`, a Healthchecks error is only a warning: the backup still runs and the missed ping shows as a DOWN check. That commit also dropped the node name from guest check slugs, so after moving to it, delete the old guest checks in Healthchecks once the first backup has run.

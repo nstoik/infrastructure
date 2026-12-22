@@ -27,3 +27,10 @@ base_additional_services:
   - name: "openipmi.service"
     state: "stopped"
     enabled: false
+  # multipathd is for SAN storage, which droplets don't have
+  - name: "multipathd.socket"
+    state: "stopped"
+    enabled: false
+  - name: "multipathd.service"
+    state: "stopped"
+    enabled: false
