@@ -5,6 +5,25 @@ base_swap_file:
   path: /swapfile
   size: 2G
 
+# zram compressed swap in front of the swap file (zramswap's priority is higher,
+# so it's used first). The 1 GB droplet runs with most of its containers in
+# swap; on disk, Healthchecks took 13 s to answer the backup hook (Dec 22).
+base_zram_setup: true
+base_zram_size_percent: 50
+base_zram_swappiness: 100
+
+# do_ansible's list plus multipathd, which is for SAN storage a droplet lacks
+base_additional_services:
+  - name: "openipmi.service"
+    state: "stopped"
+    enabled: false
+  - name: "multipathd.socket"
+    state: "stopped"
+    enabled: false
+  - name: "multipathd.service"
+    state: "stopped"
+    enabled: false
+
 # Install Grafana Alloy to ship Traefik access logs to Loki
 base_alloy_setup: true
 
