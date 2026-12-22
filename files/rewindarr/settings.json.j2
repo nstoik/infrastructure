@@ -1,25 +1,15 @@
-{#
-  Rewindarr's first-start settings, written to its config dir only when it has
-  no settings.json yet (create_only in docker-01's docker.yaml). Rewindarr fills
-  in everything else with its defaults and saves its own changes here, so later
-  changes are made in its web page, not in this file. The setup still asks for
-  each settings page to be saved once.
-#}
+{# Rewindarr's first-start settings (create_only); Rewindarr fills in the rest with its defaults. #}
 {{ {
   'connection': {
     'statisticsSource': 'tautulli',
     'tautulliUrl': 'http://tautulli:8181',
     'tautulliApiKey': secret_tautulli_api_key,
     'mediaServerType': 'plex',
-    'plexUrl': 'http://' ~ hostvars['docker-01.home.stechsolutions.ca'].network.ip ~ ':32400',
-    'plexToken': secret_plex_api_key,
-    'complete': false
+    'plexUrl': 'http://' ~ network.ip ~ ':32400',
+    'plexToken': secret_plex_api_key
   },
   'general': {
     'serverName': 'nelsto',
-    'isOutsideAccess': false,
-    'isAnonymized': false,
-    'complete': false
-  },
-  'setupComplete': false
+    'isOutsideAccess': false
+  }
 } | to_nice_json(indent=2) }}

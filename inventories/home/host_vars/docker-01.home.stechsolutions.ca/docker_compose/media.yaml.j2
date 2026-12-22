@@ -89,10 +89,7 @@ services:
       - PUID=1000
       - PGID=1000
       - TZ=America/Edmonton
-      # No NEXT_PUBLIC_SITE_URL: Rewindarr then uses the address the browser
-      # asked for (X-Forwarded-Host, passed on by docker-cloud-01's Traefik for
-      # rewind.stechsolutions.ca), so Plex sign-in returns to the public or the
-      # internal address, whichever was used.
+      # NEXT_PUBLIC_SITE_URL is left unset; see docs/services/media.md#rewindarr
     volumes:
       - /home/{{ default_user }}/docker_mounts/media/rewindarr:/app/config
     restart: unless-stopped
@@ -108,7 +105,7 @@ services:
       - "homepage.description=Plex stats and yearly Rewind"
       - "homepage.icon=plex-rewind.png"
       - "homepage.href=https://rewindarr.home.stechsolutions.ca"
-      - "homepage.siteMonitor=https://rewindarr.home.stechsolutions.ca/api/status"
+      - "homepage.siteMonitor=https://rewindarr.home.stechsolutions.ca/api/health"
       - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/RaunoT/rewindarr/releases"
   ombi:

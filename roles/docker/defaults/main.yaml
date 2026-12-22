@@ -43,3 +43,9 @@ docker_daemon_options:
 #     create_only: optional, set to true for a file the container writes itself
 #       (e.g. settings saved from its web page). It's only written when missing,
 #       to seed a first start; an existing file is never replaced.
+#
+# docker_compose_files: compose files templated to docker_compose_dir and
+# brought up as a project
+#   - name / compose_name / state / src / dest / mode
+#     remove_orphans: optional, set to true to remove the project's containers
+#       for services no longer in the file

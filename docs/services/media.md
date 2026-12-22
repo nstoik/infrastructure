@@ -106,7 +106,7 @@ Tautulli is configured via its web interface.
     - one alert one for issues
 
 ### Rewindarr
-Rewindarr replaced Wrapperr in December 2026. Users sign in with their Plex account; only users of the Plex server get in, and the server owner and Plex admins are Rewindarr admins.
+Users sign in with their Plex account; only users of the Plex server get in, and the server owner and Plex admins are Rewindarr admins.
 
 - **Addresses:** `https://rewindarr.home.stechsolutions.ca` on the home network and Tailscale, and `https://rewind.stechsolutions.ca` publicly. The public route is in `files/traefik/dynamic/media_homepage.yaml` on docker-cloud-01 and reaches docker-01 over Tailscale. `NEXT_PUBLIC_SITE_URL` is left unset, so Rewindarr answers on whichever address was used (from `X-Forwarded-Host`, which docker-01's Traefik trusts from the vpn host).
 - **First start:** the deploy writes `settings.json` from `files/rewindarr/settings.json.j2` with the Tautulli and Plex connection (API key and token from the vault) and the server name. It's `create_only`, so it's only written when missing: after that Rewindarr owns the file, and settings are changed in its web page. On a new install, open Rewindarr straight away and finish its setup, because the settings pages are open without signing in until every page has been saved once.

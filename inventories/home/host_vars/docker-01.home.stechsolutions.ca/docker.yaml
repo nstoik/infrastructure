@@ -75,9 +75,7 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/downloader/qbit_manage/config.yml
     mode: '0664'
     container_name: qbit_manage
-  # Rewindarr's first-start settings (Tautulli and Plex connection). Rewindarr
-  # saves its settings to this file from its web page, so it's only written
-  # when missing; finish the setup in the web page.
+  # Rewindarr's first-start settings; Rewindarr owns the file afterwards
   - name: rewindarr_settings.json
     src: "{{ inventory_dir }}/../../files/rewindarr/settings.json.j2"
     dest: /home/{{ default_user }}/docker_mounts/media/rewindarr/settings.json
@@ -123,6 +121,8 @@ docker_compose_files:
   - name: media-docker-compose.yaml
     compose_name: media
     state: present
+    # removes containers for services dropped from the file (e.g. wrapperr)
+    remove_orphans: true
     src: "{{ docker_compose_subpath }}/media.yaml.j2"
     dest: /home/{{ default_user }}/docker_compose/media-docker-compose.yaml
     mode: '0664'
