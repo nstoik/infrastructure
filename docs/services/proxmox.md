@@ -139,3 +139,12 @@ To remove the VMs or containers on the proxmox hosts, set the `state` variable f
 ```bash
     ansible-playbook playbooks/proxmox/proxmox_vms_remove.yaml
 ```
+
+## Backup health checks
+The daily backup job (`backup-daily`) runs `/usr/local/bin/vzdump-hook-script.py` from [cmbcbe/proxmox_backup_healthchecks](https://github.com/cmbcbe/proxmox_backup_healthchecks) at each backup phase. It creates and pings checks in the "Proxmox Backups" project on `hc.stechsolutions.ca`: one for the host (`job__<node>...`) and one per guest. The repo has no releases, so the role pins a commit (`proxmox_backup_healthchecks_version` in `roles/proxmox/vars/main.yaml`). Update it with:
+
+```bash
+ansible-playbook playbooks/proxmox/pve_hosts.yaml --limit=<pve host> --tags=proxmox.pve.backup.healthchecks
+```
+
+Since `5dd0506`, a Healthchecks error (timeout, 5xx) is only a warning, so the backups still run and the missed ping shows up as a DOWN check. Before it, a slow Healthchecks aborted the whole job (Dec 22, 2026). That commit also dropped the node name from guest check slugs, so moving to it left the old guest checks stale: delete them in Healthchecks after the first backup.
