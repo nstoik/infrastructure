@@ -3,7 +3,6 @@
 #
 # inputs:
 #   - base_zram_size_percent: percentage of total RAM to use for zram (default: 25)
-#   - base_zram_swappiness: optional vm.swappiness to set alongside zram
 
 - name: Set up zram compressed swap
   become: true
@@ -11,39 +10,12 @@
     - base
     - base.zram
   block:
-    # The zram module is in linux-modules-extra-<kernel>. The linux-image-virtual
-    # kernel (cloud and VM images) doesn't pull it in, so a kernel installed by
-    # unattended-upgrades would boot without zram. linux-image-extra-virtual
-    # brings the matching extras with every new kernel. It's skipped when the
-    # kernel package is held, because it would install a newer kernel; a held
-    # host gets no new kernels, so the running kernel's extras are enough.
-    # uname, not ansible_facts: the base role may have rebooted into a new kernel
-    - name: Get the running kernel
-      ansible.builtin.command: uname -r
-      register: base_zram_kernel
-      changed_when: false
-
-    - name: Check whether linux-image-virtual is installed
-      ansible.builtin.command: dpkg-query -W -f=${db:Status-Status} linux-image-virtual
-      register: base_zram_virtual
-      changed_when: false
-      failed_when: false
-
-    - name: List held packages
-      ansible.builtin.command: apt-mark showhold
-      register: base_zram_holds
-      changed_when: false
-
-    - name: Install zram-tools and the kernel's extra modules
+    - name: Install zram-tools and kernel modules
       ansible.builtin.apt:
-        name: "{{ ['zram-tools', 'linux-modules-extra-' ~ base_zram_kernel.stdout]
-                  + (['linux-image-extra-virtual'] if base_zram_track_kernels else []) }}"
+        name:
+          - zram-tools
+          - "linux-modules-extra-{{ ansible_facts['kernel'] }}"
         state: present
-        install_recommends: false
-      vars:
-        base_zram_track_kernels: >-
-          {{ base_zram_virtual.stdout == 'installed'
-             and 'linux-image-virtual' not in base_zram_holds.stdout_lines }}
 
     - name: Configure zram size
       ansible.builtin.lineinfile:
@@ -51,13 +23,6 @@
         regexp: '^#?PERCENT='
         line: "PERCENT={{ base_zram_size_percent }}"
       notify: Restart zramswap
-
-    - name: Set vm.swappiness for zram
-      ansible.posix.sysctl:
-        name: vm.swappiness
-        value: "{{ base_zram_swappiness }}"
-        sysctl_file: /etc/sysctl.d/90-zram.conf
-      when: base_zram_swappiness is not none
 
     - name: Ensure zramswap service is enabled and started
       ansible.builtin.systemd:

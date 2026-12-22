@@ -5,10 +5,9 @@ base_swap_file:
   path: /swapfile
   size: 2G
 
-# zram compressed swap, used ahead of the swap file; the 1 GB droplet swaps heavily
-base_zram_setup: true
-base_zram_size_percent: 50
-base_zram_swappiness: 100
+# zswap compresses pages in RAM before they reach the swap file; the 1 GB
+# droplet swaps heavily
+base_zswap_setup: true
 
 # Install Grafana Alloy to ship Traefik access logs to Loki
 base_alloy_setup: true
