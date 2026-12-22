@@ -1,15 +1,6 @@
 ---
 http:
   routers:
-    wrapperr-router:
-      rule: Host(`media.stechsolutions.ca`) && PathPrefix(`/wrapperr`)
-      entryPoints:
-        - websecure
-      service: wrapperr-service
-      tls:
-        certResolver: letsencrypt
-      middlewares:
-        - wrapperr-headers
     ombi-router:
       rule: Host(`media.stechsolutions.ca`) && PathPrefix(`/ombi`)
       entryPoints:
@@ -31,10 +22,6 @@ http:
         - rewindarr-headers
 
   services:
-    wrapperr-service:
-      loadBalancer:
-        servers:
-          - url: https://wrapperr.home.stechsolutions.ca/wrapperr
     ombi-service:
       loadBalancer:
         servers:
@@ -45,10 +32,6 @@ http:
           - url: https://rewindarr.home.stechsolutions.ca
 
   middlewares:
-    wrapperr-headers:
-      headers:
-        customRequestHeaders:
-          Host: wrapperr.home.stechsolutions.ca
     ombi-headers:
       headers:
         customRequestHeaders:
