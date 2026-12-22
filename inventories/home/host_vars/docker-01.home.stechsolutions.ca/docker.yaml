@@ -121,8 +121,6 @@ docker_compose_files:
   - name: media-docker-compose.yaml
     compose_name: media
     state: present
-    # removes containers for services dropped from the file (e.g. wrapperr)
-    remove_orphans: true
     src: "{{ docker_compose_subpath }}/media.yaml.j2"
     dest: /home/{{ default_user }}/docker_compose/media-docker-compose.yaml
     mode: '0664'

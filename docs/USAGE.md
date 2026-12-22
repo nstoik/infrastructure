@@ -75,6 +75,9 @@ ansible-playbook playbooks/pihole.yaml
 # Configure Docker Compose services
 ansible-playbook playbooks/docker_compose.yaml
 
+# ...and remove containers for services dropped from a compose file (off by default)
+ansible-playbook playbooks/docker_compose.yaml --limit=<host> -e docker_compose_remove_orphans=true
+
 # Configure DigitalOcean cloud resources
 ansible-playbook playbooks/digitalocean.yaml
 
