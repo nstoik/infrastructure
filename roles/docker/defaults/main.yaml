@@ -40,3 +40,6 @@ docker_daemon_options:
 #       project, which also restarts dependent services)
 #     restart: optional, set to false to skip the restart when the container
 #       reloads its config itself (e.g. prometheus with --config.auto-reload)
+#     create_only: optional, set to true for a file the container writes itself
+#       (e.g. settings saved from its web page). It's only written when missing,
+#       to seed a first start; an existing file is never replaced.
