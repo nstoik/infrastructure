@@ -143,6 +143,14 @@
     - base
     - base.swap
 
+# Set up zswap when the flag is set
+- name: Set up zswap
+  ansible.builtin.include_tasks: setup_zswap.yaml
+  when: base_zswap_setup is true
+  tags:
+    - base
+    - base.zswap
+
 # Set up zram compressed swap when the flag is set
 - name: Set up zram compressed swap
   ansible.builtin.include_tasks: setup_zram.yaml
