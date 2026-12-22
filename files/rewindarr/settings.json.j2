@@ -11,5 +11,14 @@
   'general': {
     'serverName': 'nelsto',
     'isOutsideAccess': false
+  },
+  'email': {
+    'smtpHost': smtp_host,
+    'smtpPort': smtp_port,
+    'smtpSecurity': 'starttls',
+    'smtpUser': 'rewindarr@mg.stechsolutions.ca',
+    'smtpPassword': secret_rewindarr_mg_password,
+    'fromAddress': default_user_email,
+    'appUrl': 'https://rewind.stechsolutions.ca'
   }
 } | to_nice_json(indent=2) }}
