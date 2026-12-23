@@ -29,6 +29,7 @@
         - cloudflare
         - digitalocean
         - digitalocean.droplet
+        - digitalocean.storage
 
 - name: Initial Setup of Droplet
   hosts: do_ansible
@@ -56,6 +57,9 @@
     - name: Get the droplet definition
       ansible.builtin.set_fact:
         droplet: "{{ (cloud_droplets | selectattr('name', 'equalto', inventory_hostname) | first) | default(None) }}"
+      # Only sets a fact; the tagged tasks below need it on every run
+      tags:
+        - always
 
     # The user has to be created before the block storage can be formatted.
     - name: Format the block storage

@@ -24,6 +24,7 @@
     - cloudflare
     - digitalocean
     - digitalocean.droplet
+    - digitalocean.storage
 
 # attach a block storage volume to a droplet if the volume is defined
 - name: Attach DigitalOcean block storage
