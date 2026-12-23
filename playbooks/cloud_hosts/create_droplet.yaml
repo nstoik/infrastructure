@@ -10,6 +10,11 @@
     name: digitalocean
   vars:
     digitalocean_droplet: "{{ droplet }}"
+  # The cloudflare tag also needs the droplet's IP address from this role
+  tags:
+    - cloudflare
+    - digitalocean
+    - digitalocean.droplet
 
 - name: Get the DigitalOcean Droplet public IP address
   ansible.builtin.set_fact:
