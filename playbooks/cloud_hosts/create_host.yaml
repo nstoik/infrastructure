@@ -29,12 +29,16 @@
         - cloudflare
         - digitalocean
         - digitalocean.droplet
+        - digitalocean.storage
 
 - name: Initial Setup of Droplet
   hosts: do_ansible
   gather_facts: false
   vars_files:
     - vars/droplet.yaml
+  vars:
+    # This host's entry in cloud_droplets; a play var, so it's set whatever --tags is used
+    droplet: "{{ (cloud_droplets | selectattr('name', 'equalto', inventory_hostname) | first) | default(None) }}"
 
   tasks:
     - name: Import create_user role from digitalocean
@@ -51,11 +55,6 @@
         tasks_from: install_agent
       tags:
         - digitalocean
-
-    # Get the droplet definition using the inventory_hostname
-    - name: Get the droplet definition
-      ansible.builtin.set_fact:
-        droplet: "{{ (cloud_droplets | selectattr('name', 'equalto', inventory_hostname) | first) | default(None) }}"
 
     # The user has to be created before the block storage can be formatted.
     - name: Format the block storage
