@@ -91,11 +91,11 @@ Prowlarr is configured via its web interface.
 
 ### Chaptarr
 Chaptarr is configured via its web interface. Its `config.xml` is templated like Radarr and Sonarr, with the API key from `secret_chaptarr_api_key` (32 lowercase hex characters, eg. `openssl rand -hex 16`).
-- Access the web UI and set the initial username and password (stored in Bitwarden), using the same `External` then `Forms` switch as Radarr if needed.
+- First login: the template sets `Forms`, so the first visit shows a login page with no user yet. On docker-01, change `<AuthenticationMethod>Forms</AuthenticationMethod>` to `External` in `~/docker_mounts/downloader/chaptarr/config.xml` and `docker restart chaptarr`. Then, in Settings → General → Security, set Forms, Authentication Required Enabled and the username and password (the *arr login in Bitwarden), and save; Chaptarr writes `Forms` back. Chaptarr is open while it's `External`, so do this straight away. Rerunning the docker-01 compose deploy also restores `Forms`.
 - Media Management:
     - Root folder `/audiobooks/Audiobooks` for audiobooks and `/audiobooks/Ebooks` for ebooks.
     - Include `{Narrator}` in the audiobook folder name, eg. `{Author Name}/{Book Title} {Narrator}`, so Audiobookshelf picks up narrators.
-- Add Download Client (qBittorrent VPN): host `qbittorrentvpn`, port `8080`.
+- Add Download Client (qBittorrent VPN), as in Radarr: host `qbittorrent.home.stechsolutions.ca`, port `443`, Use SSL, username `nelson` and the web UI password (`secret_qbittorrentvpn_webui_password`). The container name `qbittorrentvpn` doesn't work, and through Traefik qBittorrent needs the login (it answers 401 without it).
     - Category `chaptarr`, Post-Import Category `chaptarr-finished` (both defined in the qbit_manage config).
     - Uncheck "Remove Completed".
 - Connect: add Audiobookshelf (host `audiobookshelf`, port `13378`, API key from Audiobookshelf) so imports trigger a library scan.
