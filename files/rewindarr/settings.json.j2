@@ -1,4 +1,4 @@
-{# Rewindarr's first-start settings (create_only); Rewindarr fills in the rest with its defaults. #}
+{# Rewindarr's first-start settings (create_only); only values that differ from Rewindarr's defaults; it fills in the rest. #}
 {{ {
   'connection': {
     'statisticsSource': 'tautulli',
@@ -10,7 +10,20 @@
   },
   'general': {
     'serverName': 'nelsto',
+    'activeLibraries': ['movies', 'tv-shows', 'music'],
+    'minPlayPercent': 75,
     'isOutsideAccess': false
+  },
+  'rewind': {
+    'isThemeMusicActive': true,
+    'isReleaseEmailActive': true,
+    'isShareLoginRequired': true
+  },
+  'activity': {
+    'isOwnOnly': true
+  },
+  'history': {
+    'isOwnOnly': true
   },
   'email': {
     'smtpHost': smtp_host,
@@ -19,6 +32,7 @@
     'smtpUser': 'rewindarr@mg.stechsolutions.ca',
     'smtpPassword': secret_rewindarr_mg_password,
     'fromAddress': default_user_email,
-    'appUrl': 'https://rewind.stechsolutions.ca'
+    'appUrl': 'https://rewind.stechsolutions.ca',
+    'locale': 'en-US'
   }
 } | to_nice_json(indent=2) }}
