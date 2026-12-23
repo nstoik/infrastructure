@@ -10,6 +10,9 @@ docker_nvidia_apt_keyring_path: /usr/share/keyrings/nvidia-container-toolkit-key
 docker_data_dir: /home/{{ default_user }}/docker
 
 docker_compose_dir: /home/{{ default_user }}/docker_compose
+# Remove containers for services no longer in a compose file. Off by default;
+# turn it on for one run with -e docker_compose_remove_orphans=true.
+docker_compose_remove_orphans: false
 docker_mounts_dir: /home/{{ default_user }}/docker_mounts
 
 docker_daemon_options:
@@ -40,3 +43,6 @@ docker_daemon_options:
 #       project, which also restarts dependent services)
 #     restart: optional, set to false to skip the restart when the container
 #       reloads its config itself (e.g. prometheus with --config.auto-reload)
+#     create_only: optional, set to true for a file the container writes itself
+#       (e.g. settings saved from its web page). It's only written when missing,
+#       to seed a first start; an existing file is never replaced.

@@ -60,13 +60,13 @@ pihole_cname_entries:
   - domain: "radarr.home.stechsolutions.ca"
     target: "docker-01.home.stechsolutions.ca"
     add_hostname: true
+  - domain: "rewindarr.home.stechsolutions.ca"
+    target: "docker-01.home.stechsolutions.ca"
+    add_hostname: true
   - domain: "sonarr.home.stechsolutions.ca"
     target: "docker-01.home.stechsolutions.ca"
     add_hostname: true
   - domain: "tautulli.home.stechsolutions.ca"
-    target: "docker-01.home.stechsolutions.ca"
-    add_hostname: true
-  - domain: "wrapperr.home.stechsolutions.ca"
     target: "docker-01.home.stechsolutions.ca"
     add_hostname: true
   - domain: "alertmanager.home.stechsolutions.ca"

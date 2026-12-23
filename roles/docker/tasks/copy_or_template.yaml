@@ -17,6 +17,7 @@
     src: "{{ docker_file.src }}"
     dest: "{{ docker_file.dest }}"
     mode: "{{ docker_file.mode }}"
+    force: "{{ not (docker_file.create_only | default(false)) }}"
   when: not docker_file.src.endswith('.j2')
   register: docker_copy_results
   notify: Restart docker container
@@ -26,6 +27,7 @@
     src: "{{ docker_file.src }}"
     dest: "{{ docker_file.dest | regex_replace('\\.j2$', '') }}"
     mode: "{{ docker_file.mode }}"
+    force: "{{ not (docker_file.create_only | default(false)) }}"
   when: docker_file.src.endswith('.j2')
   register: docker_template_results
   notify: Restart docker container

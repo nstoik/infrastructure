@@ -43,10 +43,10 @@ docker_mounts_subfolders:
     dest: /home/{{ default_user }}/docker_mounts/media/tautulli
     mode: '0775'
     container_name: tautulli
-  - name: media_wrapperr
-    dest: /home/{{ default_user }}/docker_mounts/media/wrapperr
+  - name: media_rewindarr
+    dest: /home/{{ default_user }}/docker_mounts/media/rewindarr
     mode: '0775'
-    container_name: wrapperr
+    container_name: rewindarr
   - name: media_ombi
     dest: /home/{{ default_user }}/docker_mounts/media/ombi
     mode: '0775'
@@ -75,6 +75,15 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/downloader/qbit_manage/config.yml
     mode: '0664'
     container_name: qbit_manage
+  # Rewindarr's first-start settings; Rewindarr owns the file afterwards
+  - name: rewindarr_settings.json
+    src: "{{ inventory_dir }}/../../files/rewindarr/settings.json.j2"
+    dest: /home/{{ default_user }}/docker_mounts/media/rewindarr/settings.json
+    mode: '0600'
+    container_name: rewindarr
+    create_only: true
+    # Rewindarr rereads the file when it changes, so no restart is needed
+    restart: false
   # prowlarr configuration file
   - name: prowlarr_config.xml
     src: "{{ inventory_dir }}/../../files/prowlarr/config.xml.j2"

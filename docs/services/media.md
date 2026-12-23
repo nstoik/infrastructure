@@ -17,7 +17,7 @@ The media services are accessible via the external webpage at [media.stechsoluti
 - `radarr`: This service manages movie downloads and organization. It integrates with download clients and indexers to automate the process of finding, downloading, and organizing movies.
 - `sonarr`: This service manages TV show downloads and organization. It integrates with download clients and indexers to automate the process of finding, downloading, and organizing TV shows.
 - `tautulli`: This service monitors Plex Media Server activity and provides detailed statistics and notifications about media consumption.
-- `wrapperr`: This service sets up a Spotify Wrapped style dashboard for Plex Media Server using Tautulli data.
+- `rewindarr`: [Rewindarr](https://github.com/RaunoT/rewindarr) shows Plex statistics from Tautulli and a yearly Spotify Wrapped style Rewind for each user. It's public at [rewind.stechsolutions.ca](https://rewind.stechsolutions.ca) (see [Rewindarr](#rewindarr)).
 - `ombi`: This service provides a user-friendly interface for requesting media on Plex Media Server. It allows users to request movies and TV shows, which can then be approved and added to the server.
 - `plex`: Plex Media Server hosting the media library (see Plex configuration below).
 - `tdarr`: This service is a media transcoding and management tool that helps optimize media files for better performance and compatibility.
@@ -105,21 +105,16 @@ Tautulli is configured via its web interface.
     - one general one for all notifications
     - one alert one for issues
 
-### Wrapperr
-Wrapperr is configured via its web interface.
-- Best case scenario, copy the config files from an existing installation to preserve all settings.
-- On first setup, set the Admin username and password (*Arr username and password stored in Bitwarden).
-- Under Wrapperr Settings:
-    - Set the Wrapper URL Base to `wrapperr`. This is to work with the external Traefik reverse proxy. (e.g., `https://media.stechsolutions.ca/wrapperr`)
-    - Set the Timezone to America/Edmonton
-    - Set the Start of Wrapped Period to January 1st of the current year.
-    - Set the End of Wrapped Period to December 31st of the current year.
-- Under Tautulli Setup:
-    - Set the Tautulli server name, API key, domain, port, HTTPS setting.
-- Under Wrapperr Setup:
-    - Manually trigger the data fetch to populate the initial data.
-- Under Users
-    - Sync with Tautulli to import users.
+### Rewindarr
+Users sign in with their Plex account; only users of the Plex server get in, and the server owner and Plex admins are Rewindarr admins.
+
+- **Addresses:** `https://rewindarr.home.stechsolutions.ca` on the home network and Tailscale, and `https://rewind.stechsolutions.ca` publicly. The public route is in `files/traefik/dynamic/media_homepage.yaml` on docker-cloud-01 and reaches docker-01 over Tailscale. `NEXT_PUBLIC_SITE_URL` is left unset, so Rewindarr answers on whichever address was used (from `X-Forwarded-Host`, which docker-01's Traefik trusts from the vpn host).
+- **First start:** the deploy writes `settings.json` from `files/rewindarr/settings.json.j2` with the Tautulli and Plex connection (API key and token from the vault) and the server name. It's `create_only`, so it's only written when missing: after that Rewindarr owns the file, and settings are changed in its web page. On a new install, open Rewindarr straight away and finish its setup, because the settings pages are open without signing in until every page has been saved once.
+- **Email (Mailgun):** Rewindarr can email each user their Rewind and an optional newsletter. It sends through Mailgun's SMTP (`smtp_host`:`smtp_port`, STARTTLS) as `rewindarr@mg.stechsolutions.ca`, with the password in the vault as `secret_rewindarr_mg_password`, from `default_user_email`, with links to `https://rewind.stechsolutions.ca`. The seed writes these on a new install; on an existing one, enter them under Settings → Email. Users' addresses, the newsletter and the Rewind release email are chosen there too.
+- **Settings chosen:** the seed also holds the choices made in the web page (see the template). In short: every page needs a sign-in, users see only their own History and Activity, and Rewind invites are emailed on the release day (Dec 1); the newsletter is off. A change made later in the web page isn't copied back, so update the template too if a rebuild should keep it.
+- **Data:** `docker_mounts/media/rewindarr` holds `settings.json`, the login secret (`auth-secret`, created by Rewindarr) and the play history cache (`play-history.json.gz`). Losing the folder signs everyone out and rebuilds the cache from Tautulli.
+- **Library sizes:** the storage story needs Tautulli's **Calculate Total File Sizes** (Settings → General, under Show Advanced) and a **Refresh media info** on each library in Tautulli. The first refresh of a large library is slow.
+- **Jellyfin:** combining Plex and Jellyfin needs Tracearr as the statistics source instead of Tautulli; see #251.
 
 ### Ombi
 Ombi is configured via its web interface.

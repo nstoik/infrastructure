@@ -80,33 +80,34 @@ services:
       - "homepage.widget.showEpisodeNumber=true"
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/Tautulli/Tautulli/releases"
-  wrapperr:
-    image: ghcr.io/aunefyren/wrapperr:v3.3.1
+  rewindarr:
+    image: ghcr.io/raunot/rewindarr:5.21.0
     networks:
       - traefik
-    container_name: wrapperr
+    container_name: rewindarr
     environment:
       - PUID=1000
       - PGID=1000
       - TZ=America/Edmonton
+      # NEXT_PUBLIC_SITE_URL is left unset; see docs/services/media.md#rewindarr
     volumes:
-      - /home/{{ default_user }}/docker_mounts/media/wrapperr:/app/config
+      - /home/{{ default_user }}/docker_mounts/media/rewindarr:/app/config
     restart: unless-stopped
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=traefik"
-      - "traefik.http.routers.wrapperr.rule=Host(`wrapperr.home.stechsolutions.ca`) && PathPrefix(`/wrapperr`)"
-      - "traefik.http.services.wrapperr.loadbalancer.server.port=8282"
-      - "traefik.http.routers.wrapperr.entrypoints=websecure"
-      - "traefik.http.routers.wrapperr.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.rewindarr.rule=Host(`rewindarr.home.stechsolutions.ca`)"
+      - "traefik.http.services.rewindarr.loadbalancer.server.port=8383"
+      - "traefik.http.routers.rewindarr.entrypoints=websecure"
+      - "traefik.http.routers.rewindarr.tls.certresolver=letsencrypt"
       - "homepage.group=Media Playback"
-      - "homepage.name=Wrapperr"
-      - "homepage.description=Plex Wrapped"
+      - "homepage.name=Rewindarr"
+      - "homepage.description=Plex stats and yearly Rewind"
       - "homepage.icon=plex-rewind.png"
-      - "homepage.href=https://wrapperr.home.stechsolutions.ca/wrapperr"
-      - "homepage.siteMonitor=https://wrapperr.home.stechsolutions.ca/wrapperr"
-      - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
-      - "wud.link.template=https://github.com/aunefyren/wrapperr/releases"
+      - "homepage.href=https://rewindarr.home.stechsolutions.ca"
+      - "homepage.siteMonitor=https://rewindarr.home.stechsolutions.ca/api/health"
+      - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
+      - "wud.link.template=https://github.com/RaunoT/rewindarr/releases"
   ombi:
     image: linuxserver/ombi:4.53.10
     networks:

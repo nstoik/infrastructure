@@ -152,6 +152,8 @@ secret_sonarr_api_key: change_me
 secret_tautulli_api_key: change_me
 secret_ombi_api_key: change_me
 secret_plex_api_key: change_me
+# Rewindarr email (Mailgun SMTP user rewindarr@mg.stechsolutions.ca)
+secret_rewindarr_mg_password: get from mailgun
 
 # Home Assistant (playbooks/homeassistant/homeassistant_config.yaml)
 # Values for the config repo's !secret names, written to secrets.yaml
