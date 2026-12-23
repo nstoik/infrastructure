@@ -20,11 +20,8 @@
     project_name: "nelsonstoik"
     unique_name: true
   register: digitalocean_droplet_result
-  tags:
-    - cloudflare
-    - digitalocean
-    - digitalocean.droplet
-    - digitalocean.storage
+  # Every caller needs the result (IP, ID), so it runs whenever the role does
+  tags: always
 
 # attach a block storage volume to a droplet if the volume is defined
 - name: Attach DigitalOcean block storage
