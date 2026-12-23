@@ -63,6 +63,20 @@ docker_mounts_subfolders:
     dest: /home/{{ default_user }}/docker_mounts/media/audiobookshelf/metadata
     mode: '0775'
     container_name: audiobookshelf
+  # Library folders on the audiobooks NFS share (mounted by the fileserver
+  # role first). Audiobookshelf and Chaptarr point at these.
+  - name: audiobooks_library_audiobooks
+    dest: /mnt/nfs/audiobooks/Audiobooks
+    mode: '0775'
+    container_name: audiobookshelf
+  - name: audiobooks_library_ebooks
+    dest: /mnt/nfs/audiobooks/Ebooks
+    mode: '0775'
+    container_name: audiobookshelf
+  - name: audiobooks_library_podcasts
+    dest: /mnt/nfs/audiobooks/Podcasts
+    mode: '0775'
+    container_name: audiobookshelf
 
 # docker container configuration files
 docker_configuration_files:

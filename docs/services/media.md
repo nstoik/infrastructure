@@ -16,7 +16,7 @@ The media services are accessible via the external webpage at [media.stechsoluti
 - `profilarr`: This service manages profiles for media management applications like Radarr and Sonarr. It helps in organizing and maintaining consistent settings across multiple applications.
 - `radarr`: This service manages movie downloads and organization. It integrates with download clients and indexers to automate the process of finding, downloading, and organizing movies.
 - `sonarr`: This service manages TV show downloads and organization. It integrates with download clients and indexers to automate the process of finding, downloading, and organizing TV shows.
-- `chaptarr`: This service manages audiobook and ebook downloads and organization. It is a Readarr fork (Readarr was retired in June 2025) that uses Prowlarr indexers and qBittorrent, imports into the audiobooks share and asks Audiobookshelf to rescan.
+- `chaptarr`: This service manages audiobook and ebook downloads and organization. It is a Readarr fork (Readarr was retired in June 2025); see [Chaptarr](#chaptarr).
 - `tautulli`: This service monitors Plex Media Server activity and provides detailed statistics and notifications about media consumption.
 - `rewindarr`: [Rewindarr](https://github.com/RaunoT/rewindarr) shows Plex statistics from Tautulli and a yearly Spotify Wrapped style Rewind for each user. It's public at [rewind.stechsolutions.ca](https://rewind.stechsolutions.ca) (see [Rewindarr](#rewindarr)).
 - `ombi`: This service provides a user-friendly interface for requesting media on Plex Media Server. It allows users to request movies and TV shows, which can then be approved and added to the server.
@@ -98,15 +98,15 @@ Chaptarr is configured via its web interface. Its `config.xml` is templated like
 - Add Download Client (qBittorrent VPN): host `qbittorrentvpn`, port `8080`.
     - Category `chaptarr`, Post-Import Category `chaptarr-finished` (both defined in the qbit_manage config).
     - Uncheck "Remove Completed".
-- Connect: add Audiobookshelf (host `audiobookshelf`, port `13378`, API key from Audiobookshelf) so imports trigger a library scan. Both containers share the `traefik` network.
+- Connect: add Audiobookshelf (host `audiobookshelf`, port `13378`, API key from Audiobookshelf) so imports trigger a library scan.
 - In Prowlarr, add Chaptarr under Applications (it syncs like Readarr) with Chaptarr's API key, URL `http://chaptarr:8789`.
 - Add notifications using Ntfy, as for Radarr and Sonarr.
 - Chaptarr is beta software: keep the image pinned, back up `/config` before upgrades, and read release notes for steps such as Refresh Files or Retry Match.
 
 ### Audiobookshelf
-Audiobookshelf is configured via its web interface. It runs as UID/GID 1000 on port 13378 inside the container.
+Audiobookshelf is configured via its web interface.
 
-The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 100 GB quota) holds three sibling library folders. Library folders must not sit inside one another, or a library scans the others' files too.
+The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 100 GB quota) holds three sibling library folders, created by the docker-01 deploy (`docker_mounts_subfolders`). Library folders must not sit inside one another, or a library scans the others' files too.
 
 | Folder on the share | Library | Type |
 | --- | --- | --- |
@@ -114,10 +114,9 @@ The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 100 GB quota)
 | `Ebooks/` | Ebooks | Book |
 | `Podcasts/` | Podcasts | Podcast |
 
-**One-time migration (before the first scan):** books that were already on the share sit at its top level. Before creating the libraries:
-1. On the storage server, create `Audiobooks/`, `Ebooks/` and `Podcasts/` in `/mnt/zfs/storage3/audiobooks/`, owned by UID/GID 1000.
-2. Move the existing audiobooks into `Audiobooks/` and any ebooks into `Ebooks/`. A move within the dataset is instant; nothing is copied.
-3. Note any books not in `Author/Title` (or `Author/Series/Title`) folders; fix them after the first scan with Match, or let Chaptarr rename them.
+**Folder names:** Audiobookshelf reads `Author/Series/Title` (or `Author/Title`). It only takes a series number from a book folder named like `01 - Title`, `1. Title` or `Book 01 Title`; `01 Title` keeps the number in the title and loses the order.
+
+**One-time migration (before the first scan):** books that were already on the share sat at its top level. On the storage server, move them into `Audiobooks/` (and ebooks into `Ebooks/`) as `Author/Series/NN - Title`. A move within the dataset is instant; nothing is copied. Fix anything left after the first scan with Match.
 
 **Setup:**
 - Create the root user on first visit (stored in Bitwarden).
