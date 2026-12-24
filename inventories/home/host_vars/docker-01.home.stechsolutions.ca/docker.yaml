@@ -130,6 +130,10 @@ docker_configuration_files:
     dest: /home/{{ default_user }}/docker_mounts/downloader/chaptarr/config.xml
     mode: '0664'
     container_name: chaptarr
+    # Chaptarr rewrites its config.xml on start (adds OIDC and install fields,
+    # changes UpdateMechanism), so replacing it would restart Chaptarr on
+    # every deploy and log everyone out. Seed it once only.
+    create_only: true
 
 docker_compose_subpath: "{{ inventory_dir }}/host_vars/docker-01.home.stechsolutions.ca/docker_compose"
 
