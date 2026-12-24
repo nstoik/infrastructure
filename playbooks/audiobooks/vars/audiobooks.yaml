@@ -76,7 +76,15 @@ audiobooks_chaptarr_download_clients:
       audiobookImportedCategory: chaptarr-finished
       ebookImportedCategory: chaptarr-finished
 
-# Settings → Connect. The ntfy ones match Radarr's two.
+# Settings → Connect. The ntfy ones match Radarr's two and differ only in
+# their triggers and topic.
+audiobooks_ntfy_fields: &ntfy_fields
+  serverUrl: https://ntfy.stechsolutions.ca
+  userName: nelson
+  password: "{{ secret_ntfy_password }}"
+  priority: 3
+  clickUrl: "{{ audiobooks_chaptarr_url }}/"
+
 audiobooks_chaptarr_ntfy_notifications:
   - name: ntfy - Release Grabs
     implementation: Ntfy
@@ -87,13 +95,9 @@ audiobooks_chaptarr_ntfy_notifications:
       onBookAdded: true
       onBookFileDeleteForUpgrade: true
     fields:
-      serverUrl: https://ntfy.stechsolutions.ca
-      userName: nelson
-      password: "{{ secret_ntfy_password }}"
-      priority: 3
+      <<: *ntfy_fields
       topics:
         - media
-      clickUrl: https://chaptarr.home.stechsolutions.ca/
   - name: ntfy - Alerts
     implementation: Ntfy
     settings:
@@ -102,16 +106,12 @@ audiobooks_chaptarr_ntfy_notifications:
       onApplicationUpdate: true
       onBookFileDeleteForUpgrade: true
     fields:
-      serverUrl: https://ntfy.stechsolutions.ca
-      userName: nelson
-      password: "{{ secret_ntfy_password }}"
-      priority: 3
+      <<: *ntfy_fields
       topics:
         - media-health
-      clickUrl: https://chaptarr.home.stechsolutions.ca/
 
 # Tells Audiobookshelf to rescan after an import. Needs the Audiobookshelf
-# API key, so it's added once that's in the vault.
+# API key, so the script adds it only once that's in the vault.
 audiobooks_chaptarr_audiobookshelf_notification:
   name: ABS
   implementation: AudioBookShelf
@@ -124,7 +124,7 @@ audiobooks_chaptarr_audiobookshelf_notification:
   fields:
     host: audiobookshelf
     port: 13378
-    apiKey: "{{ secret_audiobookshelf_api_key }}"
+    apiKey: "{{ audiobooks_abs_key }}"
 
 # Prowlarr → Settings → Apps. Chaptarr is a Readarr fork, so Prowlarr syncs
 # its book indexers through the Readarr app type. Matched by the Chaptarr URL.

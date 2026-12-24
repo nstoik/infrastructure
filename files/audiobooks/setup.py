@@ -36,8 +36,9 @@ import urllib.request
 
 P = json.load(sys.stdin)
 CHECK = bool(P.get("check"))
-# Field names whose values are secret: masked by the *arr apps, never printed
-SECRET_FIELDS = ("password", "apiKey", "accessToken")
+# How the *arr apps return a secret field (password, API key, token): its value
+# can't be compared, so it's only set when the provider is created
+MASKED = "********"
 
 changed: list[str] = []
 
@@ -156,26 +157,28 @@ def sync_profiles(api: Api, path: str, want: list, label: str) -> None:
 
 def sync_root_folders(api: Api, want: list) -> None:
     existing = {f["path"].rstrip("/") for f in api.get("/rootfolder")}
+    missing = [item for item in want if item["path"].rstrip("/") not in existing]
+    if not missing:
+        return
     quality = {p["name"]: p["id"] for p in api.get("/qualityprofile")}
     metadata = {p["name"]: p["id"] for p in api.get("/metadataprofile")}
-    for item in want:
-        if item["path"].rstrip("/") in existing:
-            continue
+    for item in missing:
         kind = item["type"]  # audiobook or ebook
         try:
-            settings = {
-                "qualityProfileId": quality[item["quality_profile"]],
-                "metadataProfileId": metadata[item["metadata_profile"]],
-            }
+            quality_id = quality[item["quality_profile"]]
+            metadata_id = metadata[item["metadata_profile"]]
         except KeyError as err:
             raise SetupError(f"root folder {item['path']}: no profile named {err}") from None
-        settings.update(
-            monitored=True,
-            monitorExisting=item.get("monitor_existing", 2),
-            monitorExistingMode=item.get("monitor_existing_mode", "none"),
-            monitorNewItems=item.get("monitor_new_items", "none"),
-            tags=[],
-        )
+        # Monitor new and existing books: none, so adding an author fetches nothing
+        settings = {
+            "qualityProfileId": quality_id,
+            "metadataProfileId": metadata_id,
+            "monitored": True,
+            "monitorExisting": 2,
+            "monitorExistingMode": "none",
+            "monitorNewItems": "none",
+            "tags": [],
+        }
         body = {
             "name": item["name"],
             "path": item["path"],
@@ -186,9 +189,9 @@ def sync_root_folders(api: Api, want: list) -> None:
         note(f"root folder {item['path']}")
 
 
-def provider_body(schema: dict, item: dict, existing: dict | None = None) -> dict:
+def provider_body(base: dict, item: dict) -> dict:
     """Build a provider (download client, notification, Prowlarr app) from its schema or current state."""
-    body = dict(existing or schema)
+    body = dict(base)
     body.pop("presets", None)
     body.update(item.get("settings", {}))
     body["name"] = item["name"]
@@ -207,7 +210,7 @@ def provider_diff(current: dict, item: dict) -> list[str]:
     keys = diff_keys(current, item.get("settings", {}))
     values = {f["name"]: f.get("value") for f in current["fields"]}
     for name, value in item.get("fields", {}).items():
-        if name not in SECRET_FIELDS and values.get(name) != value:
+        if values.get(name) not in (MASKED, value):
             keys.append(name)
     return keys
 
@@ -233,7 +236,7 @@ def sync_providers(api: Api, path: str, want: list, label: str, match_field: str
         provider = found[0]
         keys = provider_diff(provider, item) + (["name"] if provider["name"] != item["name"] else [])
         if keys:
-            api.write("PUT", f"{path}/{provider['id']}", provider_body({}, item, provider))
+            api.write("PUT", f"{path}/{provider['id']}", provider_body(provider, item))
             note(f"{label} {item['name']}: " + ", ".join(keys))
 
 
@@ -253,13 +256,17 @@ def sync_libraries(api: Api, want: list) -> None:
 
 
 def run() -> None:
-    # Audiobookshelf first: Chaptarr's connection test needs a library there
-    abs_p = P.get("audiobookshelf")
-    if abs_p and abs_p.get("api_key"):
+    # Audiobookshelf first: Chaptarr's connection test needs a library there.
+    # Without its API key, everything that needs Audiobookshelf is skipped.
+    abs_p = P.get("audiobookshelf") or {}
+    notifications = list(P["chaptarr"].get("notifications", []))
+    if abs_p.get("api_key"):
         abs_api = Api("Audiobookshelf", abs_p["url"], {"Authorization": f"Bearer {abs_p['api_key']}"})
         sync_libraries(abs_api, abs_p.get("libraries", []))
+        if abs_p.get("notification"):
+            notifications.append(abs_p["notification"])
     else:
-        log("Audiobookshelf: no API key in the vault yet, so its libraries were skipped")
+        log("Audiobookshelf: no API key in the vault yet, so its libraries and Chaptarr connection were skipped")
 
     chaptarr_p = P["chaptarr"]
     chaptarr = Api("Chaptarr", chaptarr_p["url"] + "/api/v1", {"X-Api-Key": chaptarr_p["api_key"]})
@@ -270,7 +277,7 @@ def run() -> None:
     sync_profiles(chaptarr, "/metadataprofile", chaptarr_p.get("metadata_profiles", []), "metadata profile")
     sync_root_folders(chaptarr, chaptarr_p.get("root_folders", []))
     sync_providers(chaptarr, "/downloadclient", chaptarr_p.get("download_clients", []), "download client")
-    sync_providers(chaptarr, "/notification", chaptarr_p.get("notifications", []), "connection")
+    sync_providers(chaptarr, "/notification", notifications, "connection")
 
     prowlarr_p = P.get("prowlarr")
     if prowlarr_p:
@@ -283,7 +290,7 @@ def main() -> int:
         run()
     except SetupError as err:
         log(f"ERROR: {err}")
-        print(json.dumps({"changed": changed, "error": str(err)}))
+        print(json.dumps({"changed": changed}))
         return 1
     for item in changed:
         log(f"changed: {item}")

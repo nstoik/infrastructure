@@ -16,23 +16,28 @@
   vars_files:
     - vars/audiobooks.yaml
   vars:
-    audiobooks_abs_key_set: >-
-      {{ secret_audiobookshelf_api_key | default('change_me') | string not in audiobooks_unset_values }}
+    # A secret still at its vault.yaml.example placeholder counts as unset
+    audiobooks_required_secrets:
+      - secret_chaptarr_api_key
+      - secret_prowlarr_api_key
+      - secret_qbittorrentvpn_webui_password
+      - secret_ntfy_password
+    audiobooks_abs_key: >-
+      {{ '' if secret_audiobookshelf_api_key | default('') | string in audiobooks_unset_values
+         else secret_audiobookshelf_api_key | default('') }}
+    audiobooks_chaptarr_password: >-
+      {{ '' if secret_chaptarr_password | default('') | string in audiobooks_unset_values
+         else secret_chaptarr_password | default('') }}
 
   tasks:
     - name: Check the vault has the setup's secrets
       ansible.builtin.assert:
         that:
-          - secret_chaptarr_api_key | default('change_me') | string not in audiobooks_unset_values
-          - secret_prowlarr_api_key | default('change_me') | string not in audiobooks_unset_values
-          - secret_qbittorrentvpn_webui_password | default('change_me') | string not in audiobooks_unset_values
-          - secret_ntfy_password | default('change_me') | string not in audiobooks_unset_values
-        fail_msg: >-
-          Set secret_chaptarr_api_key, secret_prowlarr_api_key,
-          secret_qbittorrentvpn_webui_password and secret_ntfy_password in the
-          vault; see vault.yaml.example
+          - lookup('vars', item, default='') | string not in audiobooks_unset_values + ['']
+        fail_msg: "Set {{ item }} in the vault; see vault.yaml.example"
         quiet: true
-      # No no_log: a failed assert shows the condition, not the secret's value
+      loop: "{{ audiobooks_required_secrets }}"
+      # No no_log: a failed assert shows the condition and the name, not the value
 
     - name: Run the setup script
       ansible.builtin.command:
@@ -49,25 +54,22 @@
             login:
               username: "{{ audiobooks_chaptarr_username }}"
               # Empty (no login created) unless a real password is in the vault
-              password: >-
-                {{ secret_chaptarr_password | default('')
-                   if secret_chaptarr_password | default('') | string not in audiobooks_unset_values else '' }}
+              password: "{{ audiobooks_chaptarr_password }}"
             naming: "{{ audiobooks_chaptarr_naming }}"
             media_management: "{{ audiobooks_chaptarr_media_management }}"
             metadata_profiles: "{{ audiobooks_chaptarr_metadata_profiles }}"
             root_folders: "{{ audiobooks_chaptarr_root_folders }}"
             download_clients: "{{ audiobooks_chaptarr_download_clients }}"
-            notifications: >-
-              {{ audiobooks_chaptarr_ntfy_notifications
-                 + ([audiobooks_chaptarr_audiobookshelf_notification] if audiobooks_abs_key_set else []) }}
+            notifications: "{{ audiobooks_chaptarr_ntfy_notifications }}"
           prowlarr:
             url: "{{ audiobooks_prowlarr_url }}"
             api_key: "{{ secret_prowlarr_api_key }}"
             applications: "{{ audiobooks_prowlarr_applications }}"
           audiobookshelf:
             url: "{{ audiobooks_audiobookshelf_url }}"
-            api_key: "{{ secret_audiobookshelf_api_key if audiobooks_abs_key_set else '' }}"
+            api_key: "{{ audiobooks_abs_key }}"
             libraries: "{{ audiobooks_audiobookshelf_libraries }}"
+            notification: "{{ audiobooks_chaptarr_audiobookshelf_notification }}"
       register: audiobooks_setup
       # The secrets are in the task's arguments; the script itself prints
       # nothing secret, so its output is shown by the next task
@@ -81,5 +83,6 @@
       ansible.builtin.debug:
         msg: "{{ (audiobooks_setup.stdout_lines + audiobooks_setup.stderr_lines)[-30:] }}"
       changed_when: >-
-        (audiobooks_setup.stdout_lines | last | default('{}') | from_json).changed | default([]) | length > 0
+        (audiobooks_setup.stdout_lines | select('match', '{') | last | default('{}') | from_json).changed
+        | default([]) | length > 0
       failed_when: audiobooks_setup.rc != 0
