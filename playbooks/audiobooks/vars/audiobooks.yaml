@@ -1,0 +1,158 @@
+---
+# Settings for playbooks/audiobooks/audiobooks_config.yaml, applied by
+# files/audiobooks/setup.py. Values are what was chosen in the web pages
+# during the first setup; only settings that differ from a fresh install are
+# listed. Secrets come from the vault: secret_chaptarr_api_key,
+# secret_prowlarr_api_key, secret_audiobookshelf_api_key,
+# secret_qbittorrentvpn_webui_password, secret_ntfy_password and, optionally,
+# secret_chaptarr_password.
+
+audiobooks_chaptarr_url: https://chaptarr.home.stechsolutions.ca
+audiobooks_prowlarr_url: https://prowlarr.home.stechsolutions.ca
+audiobooks_audiobookshelf_url: https://audiobookshelf.home.stechsolutions.ca
+
+# Vault values that mean "not set yet"
+audiobooks_unset_values:
+  - change_me
+  - set_after_audiobookshelf_setup
+
+# Chaptarr's web login. Only used when Chaptarr has no user yet (a fresh
+# install) and secret_chaptarr_password is in the vault.
+audiobooks_chaptarr_username: nelson
+
+# Settings → Media Management → Audiobooks. Audiobookshelf reads
+# Author/Series/NN - Title {Narrator}: the number gives the series order and
+# {Narrator} the narrator, and two narrations of a book get separate folders.
+# Empty parts are dropped, so a book with no series lands in Author/Title.
+# !unsafe: {{Narrator}} is a Chaptarr token, not Jinja.
+audiobooks_chaptarr_naming:
+  renameBooks: true
+  standardBookFormat: !unsafe "{Book Series}/{Book SeriesPosition:00} - {Book Title} {{Narrator}}/{Book Title}{ (PartNumber:smart)}"  # noqa: jinja[spacing]
+
+audiobooks_chaptarr_media_management:
+  autoAddMissingAuthorsFromCompletedDownloads: true
+
+# Settings → Profiles → Metadata Profiles. Without these an author brings in
+# hundreds of translations, box sets and obscure same-name books.
+audiobooks_chaptarr_metadata_profiles:
+  - name: Audiobook Default
+    allowedLanguages: eng
+    minPopularity: 1000
+    skipMissingDate: true
+    skipPartsAndSets: true
+    skipMissingIdentifierOmnibus: true
+
+audiobooks_chaptarr_root_folders:
+  - name: Audiobooks
+    path: /audiobooks/Audiobooks
+    type: audiobook
+    quality_profile: Audiobook
+    metadata_profile: Audiobook Default
+  - name: Ebooks
+    path: /audiobooks/Ebooks
+    type: ebook
+    quality_profile: E-Book
+    metadata_profile: Ebook Default
+
+# qBittorrent through Traefik, like Radarr: the container name fails
+# qBittorrent's host header check, and it needs the login (401 without).
+# The categories are defined in the qbit_manage config.
+audiobooks_chaptarr_download_clients:
+  - name: Qbittorrent
+    implementation: QBittorrent
+    settings:
+      enable: true
+      priority: 1
+      removeCompletedDownloads: false
+      removeFailedDownloads: true
+    fields:
+      host: qbittorrent.home.stechsolutions.ca
+      port: 443
+      useSsl: true
+      username: nelson
+      password: "{{ secret_qbittorrentvpn_webui_password }}"
+      audiobookCategory: chaptarr
+      ebookCategory: chaptarr
+      audiobookImportedCategory: chaptarr-finished
+      ebookImportedCategory: chaptarr-finished
+
+# Settings → Connect. The ntfy ones match Radarr's two.
+audiobooks_chaptarr_ntfy_notifications:
+  - name: ntfy - Release Grabs
+    implementation: Ntfy
+    settings:
+      onReleaseImport: true
+      onUpgrade: true
+      onAuthorAdded: true
+      onBookAdded: true
+      onBookFileDeleteForUpgrade: true
+    fields:
+      serverUrl: https://ntfy.stechsolutions.ca
+      userName: nelson
+      password: "{{ secret_ntfy_password }}"
+      priority: 3
+      topics:
+        - media
+      clickUrl: https://chaptarr.home.stechsolutions.ca/
+  - name: ntfy - Alerts
+    implementation: Ntfy
+    settings:
+      onHealthIssue: true
+      includeHealthWarnings: true
+      onApplicationUpdate: true
+      onBookFileDeleteForUpgrade: true
+    fields:
+      serverUrl: https://ntfy.stechsolutions.ca
+      userName: nelson
+      password: "{{ secret_ntfy_password }}"
+      priority: 3
+      topics:
+        - media-health
+      clickUrl: https://chaptarr.home.stechsolutions.ca/
+
+# Tells Audiobookshelf to rescan after an import. Needs the Audiobookshelf
+# API key, so it's added once that's in the vault.
+audiobooks_chaptarr_audiobookshelf_notification:
+  name: ABS
+  implementation: AudioBookShelf
+  settings:
+    onReleaseImport: true
+    onUpgrade: true
+    onRename: true
+    onBookFileDelete: true
+    onBookFileDeleteForUpgrade: true
+  fields:
+    host: audiobookshelf
+    port: 13378
+    apiKey: "{{ secret_audiobookshelf_api_key }}"
+
+# Prowlarr → Settings → Apps. Chaptarr is a Readarr fork, so Prowlarr syncs
+# its book indexers through the Readarr app type. Matched by the Chaptarr URL.
+audiobooks_prowlarr_applications:
+  - name: Chaptarr
+    implementation: Readarr
+    settings:
+      enable: true
+      syncLevel: fullSync
+    fields:
+      prowlarrUrl: http://prowlarr:9696
+      baseUrl: http://chaptarr:8789
+      apiKey: "{{ secret_chaptarr_api_key }}"
+      syncCategories: [3030, 7000, 7010, 7020, 7030, 7040, 7050, 7060]
+
+# Audiobookshelf libraries, created if missing (existing ones are left alone).
+# The provider is the default metadata source for Match.
+audiobooks_audiobookshelf_libraries:
+  - name: Audiobooks
+    folders:
+      - /audiobooks/Audiobooks
+    provider: audible.ca
+  - name: Ebooks
+    folders:
+      - /audiobooks/Ebooks
+    provider: google
+  - name: Podcasts
+    folders:
+      - /audiobooks/Podcasts
+    media_type: podcast
+    provider: itunes

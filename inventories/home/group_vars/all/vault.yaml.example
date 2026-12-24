@@ -148,6 +148,8 @@ secret_homebox_api_key_pepper: generate with 'openssl rand -base64 48'
 # *arr secrets
 secret_audiobookshelf_api_key: change_me
 secret_chaptarr_api_key: change_me
+# Optional: Chaptarr's web login, created by playbooks/audiobooks/audiobooks_config.yaml on a fresh install
+secret_chaptarr_password: change_me
 secret_prowlarr_api_key: change_me
 secret_radarr_api_key: change_me
 secret_sonarr_api_key: change_me

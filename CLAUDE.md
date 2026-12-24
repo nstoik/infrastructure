@@ -65,6 +65,7 @@ Git hooks installed by `./scripts/git-init.sh` block unencrypted vault files: a 
 | `playbooks/proxmox/pbs_hosts.yaml` | Configure Proxmox Backup Server |
 | `playbooks/proxmox/proxmox_vms_add.yaml` | Create/configure VMs and LXC containers |
 | `playbooks/cloud_hosts/create_host.yaml` | Provision DigitalOcean droplets |
+| `playbooks/audiobooks/audiobooks_config.yaml` | Configure Chaptarr (naming, profiles, download client, connections), its Prowlarr app and the Audiobookshelf libraries through their APIs |
 | `playbooks/homeassistant/homeassistant_config.yaml` | Set up Home Assistant (owner, settings, trusted proxy) and deploy its config repo to the Home Assistant OS VM |
 
 ## Documentation
