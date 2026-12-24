@@ -10,3 +10,6 @@ vault_pass_*.txt
 .ansible/.lock
 
 .claude/settings.local.json
+# Python bytecode
+__pycache__/
+*.pyc
