@@ -103,7 +103,7 @@ Chaptarr's `config.xml` is seeded from a template on the first deploy, with the 
 - Chaptarr is beta software: keep the image pinned, back up `/config` before upgrades, and read release notes for steps such as Refresh Files or Retry Match.
 
 ### Audiobookshelf
-The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 100 GB quota) holds three sibling library folders, created by the docker-01 deploy (`docker_mounts_subfolders`). Library folders must not sit inside one another, or a library scans the others' files too.
+The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 250 GB quota) holds three sibling library folders, created by the docker-01 deploy (`docker_mounts_subfolders`). Library folders must not sit inside one another, or a library scans the others' files too.
 
 | Folder on the share | Library | Type |
 | --- | --- | --- |

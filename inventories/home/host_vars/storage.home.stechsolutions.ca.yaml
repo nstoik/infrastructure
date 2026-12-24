@@ -129,7 +129,7 @@ fileserver_zfs_pools:
     datasets:
       - name: storage3/audiobooks
         mount_point: /mnt/zfs/storage3/audiobooks
-        quota: 100G
+        quota: 250G
         canmount: "on"
         encryption: false
         recordsize: 1M
