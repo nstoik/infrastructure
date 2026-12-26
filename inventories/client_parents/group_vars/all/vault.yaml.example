@@ -1,0 +1,27 @@
+---
+# Vault secrets for client_parents (example)
+
+secret_user_password: change_me
+secret_user_password_prehashed: hashed version of 'secret_user_password'
+secret_become_pass: change_me
+
+# Root password for pve2, which differs from secret_user_password
+secret_pve2_root_password: change_me
+
+secret_nelson_password: change_me
+secret_nelson_password_prehashed: hashed version of 'secret_nelson_password'
+
+secret_ssh_keys:
+  parents:
+    - name: "Nelson Parents"
+      key: "ssh-ed25519 change_me"
+  nelson:
+    - name: "Nelson's Desktop"
+      key: "ssh-rsa change_me"
+    - name: "Nelson's Laptop"
+      key: "ssh-rsa change_me"
+    - name: "Termius FaceID iOS App"
+      key: "ecdsa-sha2-nistp256 change_me"
+
+secret_ntfy_tokens:
+  Proxmox: tk_change_me

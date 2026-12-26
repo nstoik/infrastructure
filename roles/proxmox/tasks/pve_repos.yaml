@@ -1,6 +1,12 @@
 ---
-# Configure the requried repositories for Proxmox VE
+# Configure the requried repositories for Proxmox VE and PBS
 # Remove the 'no subscription' message
+#
+# Debian 12 (PVE 8 / PBS 3) and older use one-line .list repo files.
+# Debian 13 (PVE 9 / PBS 4) uses deb822 .sources files: the enterprise repos
+# ship as package-owned .sources files, so they are disabled (Enabled: false,
+# as the web UI does) rather than deleted, and the no-subscription repo is
+# written to proxmox.sources, the same file the web UI uses.
 #
 # Credit: https://github.com/ironicbadger/ansible-role-proxmox-nag-removal
 
@@ -9,6 +15,8 @@
   tags:
     - proxmox
     - proxmox.node
+  vars:
+    proxmox_repos_deb822: "{{ ansible_facts['distribution_major_version'] | int >= 13 }}"
   block:
     # Need to remove the enterprise repo file first
     - name: Ensure enterprise repo file is not present
@@ -30,6 +38,60 @@
       loop:
         - pbs
         - pve
+      when: not proxmox_repos_deb822
+
+    - name: Check for enterprise deb822 repo files
+      ansible.builtin.stat:
+        path: "/etc/apt/sources.list.d/{{ item }}"
+      loop:
+        - pve-enterprise.sources
+        - pbs-enterprise.sources
+        - ceph.sources
+      register: proxmox_enterprise_sources
+      when: proxmox_repos_deb822
+
+    - name: Disable enterprise deb822 repos
+      ansible.builtin.lineinfile:
+        path: "{{ item.stat.path }}"
+        regexp: '^Enabled:'
+        line: 'Enabled: false'
+        insertafter: '^Components:'
+      loop: "{{ proxmox_enterprise_sources.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: proxmox_repos_deb822 and item.stat.exists
+
+    # pveversion only exists on PVE nodes; PBS hosts get the PBS repo
+    - name: Check whether this is a PVE node
+      ansible.builtin.stat:
+        path: /usr/bin/pveversion
+      register: proxmox_pveversion
+      when: proxmox_repos_deb822
+
+    - name: Add No Subscription Repository (deb822)
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/proxmox.sources
+        mode: '0644'
+        content: |
+          Types: deb
+          URIs: http://download.proxmox.com/debian/{{ proxmox_repo_product }}
+          Suites: {{ ansible_facts['distribution_release'] }}
+          Components: {{ proxmox_repo_product }}-no-subscription
+          Signed-By: /usr/share/keyrings/proxmox-archive-keyring.gpg
+      vars:
+        proxmox_repo_product: "{{ 'pve' if proxmox_pveversion.stat.exists else 'pbs' }}"
+      when: proxmox_repos_deb822
+
+    # Older runs of this role added these as .list files; on deb822 hosts they
+    # duplicate proxmox.sources and make apt warn about repeated entries.
+    - name: Remove one-line no-subscription repo files
+      ansible.builtin.file:
+        path: "/etc/apt/sources.list.d/{{ item }}"
+        state: absent
+      loop:
+        - pve-no-subscription.list
+        - pbs-no-subscription.list
+      when: proxmox_repos_deb822
 
     # credit: https://johnscs.com/remove-proxmox51-subscription-notice/
     # credit https://github.com/foundObjects/pve-nag-buster
