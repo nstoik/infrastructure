@@ -85,6 +85,9 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pve_notifications
+        apply:
+          tags:
+            - proxmox.pve.notifications
       tags:
         - proxmox.pve.notifications
 
@@ -102,6 +105,9 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pve_acme
+        apply:
+          tags:
+            - proxmox.pve.acme
       when: proxmox_acme_setup
       tags:
         - proxmox.pve.acme
@@ -111,8 +117,6 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pve_backup_healthchecks
-        # include_role doesn't pass its tags to the role's tasks, so without
-        # apply, --tags=proxmox.pve.backup.healthchecks would run none of them
         apply:
           tags:
             - proxmox.pve.backup.healthchecks
