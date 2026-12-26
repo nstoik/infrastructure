@@ -12,6 +12,10 @@
 - name: Setup IP forwarding
   ansible.builtin.include_tasks:
     file: ip_forwarding.yaml
+    apply:
+      tags:
+        - tailscale
+        - tailscale.subnet_router
   when: tailscale_subnet_router | default(false)
   tags:
     - tailscale
