@@ -9,6 +9,8 @@
   register: proxmox_pbs_acme_account_list_results
   become: true
   changed_when: false
+  # Read-only, so it also runs in --check
+  check_mode: false
 
 - name: Block for setting up the ACME account and config
   when: proxmox_pbs_acme.account.name not in proxmox_pbs_acme_account_list_results.stdout

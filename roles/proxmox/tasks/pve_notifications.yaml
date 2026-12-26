@@ -12,6 +12,8 @@
   register: proxmox_pve_notification_list_results
   become: true
   changed_when: false
+  # Read-only, so it also runs in --check
+  check_mode: false
 
 # Create the notification targets if they don't exist
 - name: Create the notification targets if they don't exist
@@ -43,6 +45,8 @@
   register: proxmox_pve_notification_matcher_list_results
   become: true
   changed_when: false
+  # Read-only, so it also runs in --check
+  check_mode: false
 
 # Create the notification matchers if they don't exist
 - name: Create the notification matchers if they don't exist
