@@ -139,6 +139,41 @@ services:
       - "homepage.widget.key={{ secret_ombi_api_key }}"
       - "wud.tag.include=^v?\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/Ombi-app/Ombi/releases"
+  audiobookshelf:
+    image: ghcr.io/advplyr/audiobookshelf:3.0.1
+    networks:
+      - traefik
+    container_name: audiobookshelf
+    # run as the default user so files written to the NFS share match the *arr apps
+    user: "1000:1000"
+    environment:
+      - TZ=America/Edmonton
+      # unprivileged port, since the container does not run as root
+      - PORT=13378
+    volumes:
+      - /home/{{ default_user }}/docker_mounts/media/audiobookshelf/config:/config
+      - /home/{{ default_user }}/docker_mounts/media/audiobookshelf/metadata:/metadata
+      # one share holds the Audiobooks/, Ebooks/ and Podcasts/ library folders
+      - /mnt/nfs/audiobooks:/audiobooks
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.audiobookshelf.rule=Host(`audiobookshelf.home.stechsolutions.ca`)"
+      - "traefik.http.services.audiobookshelf.loadbalancer.server.port=13378"
+      - "traefik.http.routers.audiobookshelf.entrypoints=websecure"
+      - "traefik.http.routers.audiobookshelf.tls.certresolver=letsencrypt"
+      - "homepage.group=Media Playback"
+      - "homepage.name=Audiobookshelf"
+      - "homepage.description=Audiobooks, Ebooks and Podcasts"
+      - "homepage.icon=audiobookshelf.png"
+      - "homepage.href=https://audiobookshelf.home.stechsolutions.ca"
+      - "homepage.siteMonitor=https://audiobookshelf.home.stechsolutions.ca"
+      - "homepage.widget.type=audiobookshelf"
+      - "homepage.widget.url=https://audiobookshelf.home.stechsolutions.ca"
+      - "homepage.widget.key={{ secret_audiobookshelf_api_key }}"
+      - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
+      - "wud.link.template=https://github.com/advplyr/audiobookshelf/releases"
 
 networks:
   traefik:

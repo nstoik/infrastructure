@@ -225,6 +225,37 @@ services:
       - "homepage.widget.enableQueue=false"
       - "wud.tag.include=^release-\\d+\\.\\d+\\.\\d+\\.\\d+$"
       - "wud.link.template=https://github.com/Sonarr/Sonarr/releases"
+  chaptarr:
+    image: chaptarr/chaptarr:0.9.1002
+    networks:
+      - arr_network
+      - traefik
+    container_name: chaptarr
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - UMASK=002
+      - TZ=America/Edmonton
+    volumes:
+      - /home/{{ default_user }}/docker_mounts/downloader/chaptarr:/config
+      - /mnt/nfs/downloads:/downloads
+      - /mnt/nfs/audiobooks:/audiobooks
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=traefik"
+      - "traefik.http.routers.chaptarr.rule=Host(`chaptarr.home.stechsolutions.ca`)"
+      - "traefik.http.services.chaptarr.loadbalancer.server.port=8789"
+      - "traefik.http.routers.chaptarr.entrypoints=websecure"
+      - "traefik.http.routers.chaptarr.tls.certresolver=letsencrypt"
+      - "homepage.group=Media Management"
+      - "homepage.name=Chaptarr"
+      - "homepage.description=Audiobook and Ebook Manager"
+      - "homepage.icon=readarr.png"
+      - "homepage.href=https://chaptarr.home.stechsolutions.ca"
+      - "homepage.siteMonitor=https://chaptarr.home.stechsolutions.ca"
+      - "wud.tag.include=^\\d+\\.\\d+\\.\\d+$"
+      - "wud.link.template=https://github.com/Chaptarr/chaptarr/releases"
 
 networks:
   traefik:
