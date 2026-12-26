@@ -61,6 +61,10 @@
       ansible.builtin.include_role:
         name: fileserver
         tasks_from: setup_disks
+        apply:
+          tags:
+            - digitalocean
+            - digitalocean.storage
       vars:
         fileserver_attached_disks: "{{ droplet.volumes }}"
       when: droplet is defined and droplet.volumes is defined

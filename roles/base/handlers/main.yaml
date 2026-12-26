@@ -50,3 +50,9 @@
     name: zramswap
     state: restarted
   become: true
+
+# Apply zswap settings (written to /etc/tmpfiles.d, also applied at boot)
+- name: Apply zswap settings
+  ansible.builtin.command: systemd-tmpfiles --create /etc/tmpfiles.d/zswap.conf
+  become: true
+  changed_when: true
