@@ -96,7 +96,6 @@ ansible-playbook playbooks/workstations.yaml --limit=$(hostname) --tags=workstat
 - `healthchecks` - Configure Healthchecks.io monitoring
 - `nut` - Install and configure NUT (Network UPS Tools)
 - `pihole` - Configure Pi-hole DNS server
-- `audiobooks` - Configure Chaptarr, its Prowlarr app and the Audiobookshelf libraries (`playbooks/audiobooks/audiobooks_config.yaml`)
 - `homeassistant` - Set up Home Assistant and deploy its config repo (`playbooks/homeassistant/homeassistant_config.yaml`)
   - `homeassistant.setup` - Owner account (onboarding), general settings, analytics and trusted proxies
   - `homeassistant.config` - Deploy the config repo

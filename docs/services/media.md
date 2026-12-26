@@ -90,8 +90,8 @@ Prowlarr is configured via its web interface.
 - **Indexers stay disabled after the cause is fixed**: Prowlarr backs off failing indexers for up to days. Use **Test All Indexers** on the Indexers page to clear the backoff on every indexer that passes. **System → Status** lists indexers that are still unavailable.
 
 ### Chaptarr
-Chaptarr's `config.xml` is seeded from a template on the first deploy, with the API key from `secret_chaptarr_api_key` (32 lowercase hex characters, eg. `openssl rand -hex 16`). Unlike Radarr's and Sonarr's it's `create_only`: Chaptarr rewrites the file itself, so later deploys leave it alone. To change the key afterwards, change it in Settings → General as well as in the vault. The rest of its setup, and its Prowlarr app, is applied by the [audiobooks playbook](#audiobooks-playbook).
-- **Login:** with `secret_chaptarr_password` in the vault, the playbook creates the `nelson` user on a fresh install. Without it, the template's `Forms` setting shows a login page with no user yet. Then, on docker-01, change `<AuthenticationMethod>Forms</AuthenticationMethod>` to `External` in `~/docker_mounts/downloader/chaptarr/config.xml` and `docker restart chaptarr`. In Settings → General → Security, set Forms, Authentication Required Enabled and the username and password (the *arr login in Bitwarden), and save; Chaptarr writes `Forms` back. Chaptarr is open while it's `External`, so do this straight away.
+Chaptarr's `config.xml` is seeded from a template on the first deploy, with the API key from `secret_chaptarr_api_key` (32 lowercase hex characters, eg. `openssl rand -hex 16`). Unlike Radarr's and Sonarr's it's `create_only`: Chaptarr rewrites the file itself, so later deploys leave it alone. To change the key afterwards, change it in Settings → General as well as in the vault. The rest is set in the web page: see [Chaptarr and Audiobookshelf setup](#chaptarr-and-audiobookshelf-setup).
+- **Login:** the template's `Forms` setting shows a login page with no user yet. On a fresh install, on docker-01, change `<AuthenticationMethod>Forms</AuthenticationMethod>` to `External` in `~/docker_mounts/downloader/chaptarr/config.xml` and `docker restart chaptarr`. In Settings → General → Security, set Forms, Authentication Required Enabled and the username and password (the *arr login in Bitwarden), and save; Chaptarr writes `Forms` back. Chaptarr is open while it's `External`, so do this straight away.
 - **Naming:** books go to `Author/Series/NN - Title {Narrator}/`, the layout Audiobookshelf reads (see [Folder names](#audiobookshelf)). Chaptarr drops empty parts, so a book without a series lands in `Author/Title {Narrator}/`. Renaming multi-file books is safe: Audiobookshelf takes chapter names from the files' tags, not their names.
     - Chaptarr's series data can be wrong for books with many editions. For The Wheel of Time it picked a Hebrew series and positions like `6, 6 pt. 1+2`. Always use Preview Rename before Rename on an author, and fix such folders by hand (then Rescan the author) rather than renaming.
 - **Metadata profile:** "Audiobook Default" is limited to English, popularity 1000 and up, and skips parts, sets and books with no date. Without it an author brings in hundreds of translations, box sets and same-name authors' books. Books with files are never filtered out.
@@ -116,7 +116,7 @@ The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 250 GB quota)
 **Setup:**
 - Create the root user on first visit (stored in Bitwarden).
 - Create an API key under Settings → API Keys (never expires) and store it as `secret_audiobookshelf_api_key`. The homepage widget and Chaptarr's rescan connection both use it.
-- Run the [audiobooks playbook](#audiobooks-playbook): it creates the three libraries (with Audible, `audible.ca`, as the audiobook library's metadata provider) and Chaptarr's connection to Audiobookshelf.
+- Create the three libraries and Chaptarr's connection to Audiobookshelf: see [Chaptarr and Audiobookshelf setup](#chaptarr-and-audiobookshelf-setup).
 - After a scan, use Match (or batch Quick Match) on Audible to fill in narrators and covers. Audible's series name can differ from the folder's (eg. "Stephen Fry's Greek Myths"), and a single book can come back with the wrong series. Check the Series view afterwards, or untick Series in Match to keep the folder's.
 - Listener accounts: type **User**, not Admin. Allow downloads (for offline listening); leave delete and upload off. Give access to the libraries the listener should see.
 
@@ -127,19 +127,34 @@ The `storage3/audiobooks` share (mounted at `/mnt/nfs/audiobooks`, 250 GB quota)
 - Add a grant for them to `10.10.5.24:443` (Traefik on docker-01) and port 53 on the Pi-holes (`10.10.1.11`, `10.10.5.11`), then back up the policy to [files/tailscale/](../../files/tailscale/).
 - In the Tailscale iOS app, enable VPN On Demand: Wi-Fi "Except On" the home network, cellular "Always".
 
-### Audiobooks playbook
-`playbooks/audiobooks/audiobooks_config.yaml` applies the Chaptarr, Prowlarr and Audiobookshelf settings chosen during the first setup, through their APIs. Run it from the controller after the docker-01 compose deploy:
+### Chaptarr and Audiobookshelf setup
+Done by hand after the first docker-01 compose deploy, once Chaptarr's login (above) and the Audiobookshelf root user and API key exist. Secrets are in the vault and Bitwarden.
 
-```bash
-ansible-playbook playbooks/audiobooks/audiobooks_config.yaml --check   # show what would change
-ansible-playbook playbooks/audiobooks/audiobooks_config.yaml
-```
+**Audiobookshelf** (Settings → Libraries; do this first, Chaptarr's connection test needs a library):
+- [ ] **Audiobooks**: type Book, folder `/audiobooks/Audiobooks`, metadata provider Audible (`audible.ca`).
+- [ ] **Ebooks**: type Book, folder `/audiobooks/Ebooks`, metadata provider Google Books.
+- [ ] **Podcasts**: type Podcast, folder `/audiobooks/Podcasts`, metadata provider iTunes.
 
-- Settings are in `playbooks/audiobooks/vars/audiobooks.yaml`, and the script is `files/audiobooks/setup.py`. Change a setting there rather than in the web page, or the next run puts it back.
-- Download clients, connections and the Prowlarr app are matched by name (the Prowlarr app by its Chaptarr URL): created if missing, updated if a setting differs. Chaptarr masks passwords and keys, so a changed vault secret isn't noticed: change it in the web page too, or delete the item and rerun.
-- Root folders and Audiobookshelf libraries are only created, never changed.
-- Creating a download client or connection runs Chaptarr's connection test, so qBittorrent, ntfy and Audiobookshelf must be up. The Audiobookshelf parts wait until `secret_audiobookshelf_api_key` is set.
-- Not covered: the Audiobookshelf root user and API key, listener accounts, and books (monitoring, narrator choices).
+**Chaptarr:**
+- [ ] Media Management: turn on Rename Books, and set Standard Book Format to `{Book Series}/{Book SeriesPosition:00} - {Book Title} {{Narrator}}/{Book Title}{ (PartNumber:smart)}`. Turn on adding missing authors from completed downloads.
+- [ ] Profiles → Metadata: in "Audiobook Default", allowed languages `eng`, minimum popularity 1000, and tick skip missing release date, skip parts and sets, and skip omnibus editions with no identifier.
+- [ ] Media Management → Root Folders:
+  - `/audiobooks/Audiobooks`, named Audiobooks, type audiobook, quality profile Audiobook, metadata profile Audiobook Default.
+  - `/audiobooks/Ebooks`, named Ebooks, type ebook, quality profile E-Book, metadata profile Ebook Default.
+  - For both, set Monitor and Monitor New Items to None (choose books one by one; see [Chaptarr](#chaptarr)).
+- [ ] Download Clients → qBittorrent, named Qbittorrent:
+  - host `qbittorrent.home.stechsolutions.ca`, port 443, SSL on, username `nelson` and the qBittorrent web UI password
+  - categories `chaptarr`, and post-import categories `chaptarr-finished`, for both audiobooks and ebooks
+  - remove completed downloads off, remove failed downloads on
+- [ ] Connect → ntfy, twice. Both use server `https://ntfy.stechsolutions.ca`, username `nelson` and the ntfy password, priority 3, and click URL `https://chaptarr.home.stechsolutions.ca/`.
+  - **ntfy - Release Grabs**: topic `media`; on release import, upgrade, author added, book added, and book file delete for upgrade.
+  - **ntfy - Alerts**: topic `media-health`; on health issue (include warnings), application update, and book file delete for upgrade.
+- [ ] Connect → Audiobookshelf, named ABS: host `audiobookshelf`, port 13378, the Audiobookshelf API key; on release import, upgrade, rename, book file delete, and book file delete for upgrade.
+
+**Prowlarr:**
+- [ ] Settings → Apps → add a **Readarr** app (Prowlarr has no Chaptarr type), named Chaptarr: Prowlarr server `http://prowlarr:9696`, Readarr server `http://chaptarr:8789`, Chaptarr's API key (`secret_chaptarr_api_key`), sync level Full Sync, sync categories 3030 and 7000–7060.
+
+Not covered here: listener accounts (above), and books (monitoring and narrator choices; see [Chaptarr](#chaptarr)).
 
 ### Profilarr
 Profilarr is configured via its web interface.
