@@ -150,6 +150,10 @@ services:
       - TZ=America/Edmonton
       # unprivileged port, since the container does not run as root
       - PORT=13378
+      # Seconds a replaced refresh token still works (default 10 minutes). If
+      # the app loses the reply to a token refresh, it has a day to retry
+      # with the old token instead of being signed out.
+      - REFRESH_TOKEN_GRACE_PERIOD=86400
     volumes:
       - /home/{{ default_user }}/docker_mounts/media/audiobookshelf/config:/config
       - /home/{{ default_user }}/docker_mounts/media/audiobookshelf/metadata:/metadata
