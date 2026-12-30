@@ -103,11 +103,13 @@ proxmox_cloud_imgs:
     state: "absent"
     # List of proxmox nodes to download the cloud image to
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
+  # Deprecated: new VMs use 9002 (26.04). Kept, not rebuilt, until no VM
+  # definition uses it; then set state to "absent".
   # yamllint disable-line rule:line-length
   - url: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img"
     template_name: "ubuntu-24.04-server-cloudimg"
     id: 9001
-    state: "recreate"
+    state: "present"
     # List of proxmox nodes to download the cloud image to
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
   # yamllint disable-line rule:line-length
