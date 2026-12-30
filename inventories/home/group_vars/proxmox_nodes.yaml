@@ -110,10 +110,19 @@ proxmox_cloud_imgs:
     state: "recreate"
     # List of proxmox nodes to download the cloud image to
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
+  # yamllint disable-line rule:line-length
+  - url: "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img"
+    template_name: "ubuntu-26.04-server-cloudimg"
+    id: 9002
+    state: "present"
+    # List of proxmox nodes to download the cloud image to
+    proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
 
 # Proxmox container images
 proxmox_container_imgs:
   - image: "ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
+    proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
+  - image: "ubuntu-26.04-standard_26.04-1_amd64.tar.zst"
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
 
 # Proxmox Permissions and ACLs
