@@ -21,6 +21,7 @@ Complete documentation is organized in the [docs/](docs/) directory:
 - **[USAGE.md](docs/USAGE.md)** - Available playbooks, running ansible, roles overview
 - **[TAGS.md](docs/TAGS.md)** - Ansible tag reference for granular task control
 - **[MANUAL_CONFIG.md](docs/MANUAL_CONFIG.md)** - Services requiring manual post-deployment configuration
+- **[BOOTSTRAP.md](docs/BOOTSTRAP.md)** - Rebuilding from a laptop when pve3 is lost, and the yearly restore practice
 
 ### Service Documentation
 
