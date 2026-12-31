@@ -71,7 +71,16 @@ When enabled, the `playbooks/proxmox/pve_hosts.yaml` and `playbooks/proxmox/pbs_
 
 ### Proxmox Hosts Templates Configuration
 
-Template cloud images and template container images are downloaded. The template cloud images can have the `state` variable of `present`, `absent`, or `recreate`. The `recreate` state will delete the template and recreate it. Container templates are just downloaded. 
+Template cloud images and template container images are downloaded. Each cloud image in `proxmox_cloud_imgs` has a `state`:
+
+- `present`: download the image and build the template if it doesn't exist; an existing template is left as it is.
+- `latest`: like `present`, but each run checks the image against the release's `SHA256SUMS`. When Ubuntu has published a new image, it's downloaded and the template is rebuilt from it; otherwise nothing changes.
+- `recreate`: delete and rebuild the template on every run.
+- `absent`: delete the template and its image.
+
+Use `latest` for the template new VMs are built from (`proxmox_vm.template_id`), and `present` for an older, deprecated one until no VM definition uses it; then set it to `absent`.
+
+Container images in `proxmox_container_imgs` are `present` (the default) or `absent`. A new image version has a new file name, so add it as a new entry and set the old one to `absent` to remove it from the node.
 
 To setup the cloud images and templates on the proxmox hosts, run the following command. By default this will run against all Proxmox hosts
 ```bash

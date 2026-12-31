@@ -25,14 +25,18 @@
       when: item.state in ["absent", "recreate"] and
             inventory_hostname in item.proxmox_nodes
 
-    # Download the cloud images
+    # Download the cloud images. For latest, get_url compares the file with
+    # the image's line in the release's SHA256SUMS and downloads only when it
+    # differs (Ubuntu published a new image).
     - name: Download the cloud images
       ansible.builtin.get_url:
         url: "{{ item.url }}"
         dest: "{{ proxmox_iso_path }}/{{ item.template_name }}.iso"
+        checksum: "{{ ('sha256:' ~ (item.url | dirname) ~ '/SHA256SUMS') if item.state == 'latest' else omit }}"
         mode: '0644'
         timeout: 60
       loop: "{{ proxmox_cloud_imgs }}"
+      register: proxmox_cloud_img_downloads
       become: true
-      when: item.state in ["present", "recreate"] and
+      when: item.state in ["present", "latest", "recreate"] and
             inventory_hostname in item.proxmox_nodes

@@ -2,7 +2,8 @@
 # Setup a cloud VM template to be used for cloning.
 # Will create a VM template if it does not exist.
 # Will delete a VM template if it exists and state is absent.
-# Will delete and recreate a VM template if it exists and state is recreate.
+# Will delete and recreate a VM template if it exists and state is recreate,
+# or state is latest and download_cloud_images.yaml just downloaded a new image.
 
 # Required inputs:
 #  proxmox_vm_id: The VM ID to use for the template
@@ -19,17 +20,28 @@
     - proxmox
     - proxmox.template
 
+# Rebuild a latest template only when its image was just downloaded
+- name: Check if a new image was downloaded for {{ proxmox_cloud_img.template_name }}
+  ansible.builtin.set_fact:
+    proxmox_cloud_img_rebuild: >-
+      {{ proxmox_cloud_img.state in ["absent", "recreate"] or
+         (proxmox_cloud_img.state == "latest" and
+          proxmox_cloud_img_downloads.results | default([])
+          | selectattr("item.id", "equalto", proxmox_cloud_img.id)
+          | selectattr("changed") | list | length > 0) }}
+  tags:
+    - proxmox
+    - proxmox.template
+
 # Delete  VM template with image {{ proxmox_cloud_img.template_name }}
 - name: Delete VM template with image {{ proxmox_cloud_img.template_name }}
   ansible.builtin.command:
     cmd: qm destroy {{ proxmox_vm_id }} --purge --destroy-unreferenced-disks
   become: true
-  changed_when:
-    proxmox_vm_config.stat.exists and
-    proxmox_cloud_img.state in ["absent", "recreate"]
+  changed_when: true
   when:
     proxmox_vm_config.stat.exists and
-    proxmox_cloud_img.state in ["absent", "recreate"] and
+    proxmox_cloud_img_rebuild | bool and
     inventory_hostname in proxmox_cloud_img.proxmox_nodes
   tags:
     - proxmox
@@ -49,7 +61,7 @@
 - name: Setup cloud VM template with image {{ proxmox_cloud_img.template_name }}
   when:
     not proxmox_vm_config.stat.exists and
-    proxmox_cloud_img.state in ["present", "recreate"] and
+    proxmox_cloud_img.state in ["present", "latest", "recreate"] and
     inventory_hostname in proxmox_cloud_img.proxmox_nodes
   tags:
     - proxmox

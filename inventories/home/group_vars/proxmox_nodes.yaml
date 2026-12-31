@@ -94,7 +94,7 @@ proxmox_appliance_vms:
     start_onboot: true
 
 # Proxmox cloud images
-# state: present, absent, recreate
+# state: present, latest, absent, recreate (see docs/services/proxmox.md)
 proxmox_cloud_imgs:
   # yamllint disable-line rule:line-length
   - url: "https://cloud-images.ubuntu.com/releases/22.04/release/ubuntu-22.04-server-cloudimg-amd64.img"
@@ -103,17 +103,31 @@ proxmox_cloud_imgs:
     state: "absent"
     # List of proxmox nodes to download the cloud image to
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
+  # Deprecated: new VMs use 9002 (26.04). Kept, not rebuilt, until no VM
+  # definition uses it; then set state to "absent".
   # yamllint disable-line rule:line-length
   - url: "https://cloud-images.ubuntu.com/releases/24.04/release/ubuntu-24.04-server-cloudimg-amd64.img"
     template_name: "ubuntu-24.04-server-cloudimg"
     id: 9001
-    state: "recreate"
+    state: "present"
+    # List of proxmox nodes to download the cloud image to
+    proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
+  # yamllint disable-line rule:line-length
+  - url: "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img"
+    template_name: "ubuntu-26.04-server-cloudimg"
+    id: 9002
+    state: "latest"
     # List of proxmox nodes to download the cloud image to
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
 
 # Proxmox container images
+# state: present (default) or absent (see docs/services/proxmox.md)
 proxmox_container_imgs:
+  # Deprecated: new containers use 26.04. Set to absent once no container
+  # definition uses it.
   - image: "ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
+    proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
+  - image: "ubuntu-26.04-standard_26.04-1_amd64.tar.zst"
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
 
 # Proxmox Permissions and ACLs
