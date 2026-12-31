@@ -19,9 +19,9 @@
 
     # Remove the container template images that are absent
     - name: Remove the container template images that are absent
-      ansible.builtin.command:
-        cmd: pveam remove {{ proxmox_template_storage }}:vztmpl/{{ item.image }}
-        removes: "{{ proxmox_template_cache_path }}/{{ item.image }}"
+      ansible.builtin.file:
+        path: "{{ proxmox_template_cache_path }}/{{ item.image }}"
+        state: absent
       loop: "{{ proxmox_container_imgs }}"
       become: true
       when: item.state | default('present') == 'absent' and
