@@ -12,6 +12,7 @@ The rebuild depends only on the things below. Check them now and then, not just 
   - the SSH keys (served by the Bitwarden SSH agent, see [SETUP.md](SETUP.md#bitwarden-ssh-agent))
   - the logins for AWS, DigitalOcean, Cloudflare, Tailscale and GitHub
   - the Home Assistant backup encryption key
+- [ ] **Bitwarden backups** in the safety deposit box: an offline copy for when Bitwarden itself can't be reached. Refresh them when the vault passwords or SSH keys change.
 - [ ] **The vault** (in this repo, encrypted) holds everything else: the rclone crypt passwords and AWS keys for the Glacier copy, the ZFS encryption passphrases, API tokens. Without the vault password from Bitwarden, the Glacier copy can't be decrypted.
 - [ ] **PBS** (`pbs.home.stechsolutions.ca`, a separate machine) holds the VM backups (daily `backup-daily` job on pve3).
 - [ ] **AWS S3 Deep Archive** (bucket `rclone-glacier-backup`, `ca-west-1`) holds the photos, business data and safekeep files. PBS uploads them every night with rclone, after syncoid copies them from storage.
@@ -30,15 +31,10 @@ When an ops VM runs scheduled Ansible, these must still live elsewhere:
 
 ## 1. Set up a controller on a laptop or PC
 
-- [ ] Install Linux or WSL with git, then the tools in [SETUP.md](SETUP.md#prerequisites) (pipx, ansible-core and its injected packages, ansible-lint, yamllint).
-- [ ] Unlock Bitwarden and turn on its SSH agent; `ssh-add -l` lists the keys.
-- [ ] Clone the repos side by side in `~/GitHub`: `infrastructure` and `dotfiles`.
-- [ ] In `infrastructure`:
-  - [ ] `ansible-galaxy install -r requirements.yaml`
-  - [ ] write `vault_pass.txt` from Bitwarden (mode 0600, never committed)
-  - [ ] create `.env` ([SETUP.md](SETUP.md#4-environment-variables))
-  - [ ] `./scripts/git-init.sh`
-  - [ ] `source scripts/setenv.sh && source scripts/select-inventory.sh home`
+The controller setup itself is already documented; this step only adds what a disaster changes.
+
+- [ ] Set up the machine as a workstation: WSL and dotfiles from the [workstations inventory](inventories/workstations/README.md#wsl-setup) (your laptop is `DESKTOP-3PU4LF6` there), cloning `infrastructure` and `dotfiles` side by side in `~/GitHub`.
+- [ ] Follow [SETUP.md](SETUP.md) from the top: the tools, the Bitwarden SSH agent, the collections, `vault_pass.txt` from Bitwarden, `.env`, and `./scripts/git-init.sh`. Then `source scripts/setenv.sh && source scripts/select-inventory.sh home`.
 - [ ] **DNS:** the Pi-holes run on pve3, so `*.home.stechsolutions.ca` names don't resolve until they're back. Until step 4, point the controller at a public resolver and add the hosts you need to `/etc/hosts`:
 
   ```text
@@ -97,8 +93,36 @@ The nightly rclone jobs on PBS copy `pictures`, `stechsolutions` and `safekeep` 
 
 ## 7. Practise once a year
 
-- [ ] From the laptop (not the main PC), set up the controller from step 1 and run `ansible-playbook playbooks/proxmox/pve_hosts.yaml --limit=pve3.home.stechsolutions.ca --check`.
-- [ ] Restore one VM from PBS to a spare VM ID, with its network unplugged (**Hardware → Network Device → Disconnect**), start it, check it boots, then delete it.
-- [ ] Restore one small folder from Glacier with step 6.
-- [ ] Walk through "What must survive outside pve3" and fix anything that has drifted.
+A short drill that proves the pieces still work. It takes an afternoon, plus the Glacier wait.
+
+**Laptop dry run**
+- [ ] On the laptop (not the main PC), bring the controller up to date with step 1: pull both repos, then `ansible-galaxy install -r requirements.yaml`.
+- [ ] `ansible-vault view inventories/home/group_vars/all/vault.yaml | head -1` shows the vault, which proves the vault password works.
+- [ ] `ansible 'pve3*:pbs*' -m ping` answers `pong` from both, which proves the SSH keys work.
+- [ ] `ansible-playbook playbooks/proxmox/pve_hosts.yaml --limit=pve3.home.stechsolutions.ca --check` ends with `failed=0 unreachable=0`. A few `changed` lines are fine (drift to look at later); errors aren't.
+
+**VM restore from PBS**
+- [ ] Pick docker-02 (354): it has no passthrough devices. Don't use storage or docker-01, because their passthrough disks and GPU would be taken from the running VMs.
+- [ ] In the Proxmox web page, restore its latest backup from **pbs** to a spare ID (e.g. 9354), with **Start after restore** off.
+- [ ] Before starting it, cut its network so it can't clash with the real docker-02: **Hardware → Network Device → Edit → Disconnect**.
+- [ ] Start it and log in on the **Console** tab:
+  - [ ] it boots to a login prompt, and `systemctl --failed` lists nothing important
+  - [ ] `df -h` shows the `docker_mounts` disks mounted, with data in them (`ls ~/docker_mounts/monitoring`)
+  - [ ] `docker ps` shows the containers starting (some will complain about the network; that's expected)
+- [ ] Clean up: stop it and destroy it (**More → Remove**, with **Purge from job configurations** ticked), so it isn't backed up by `backup-daily` that night.
+
+**Glacier restore**
+- [ ] Pick one small folder (a few photos) from `pictures`, and follow step 6 into `/tmp/glacier_restore` on PBS.
+- [ ] Check it against the copy PBS still has: `diff -r /tmp/glacier_restore "/mnt/zfs/backup/pictures/<folder>"` prints nothing when every file matches. Open one or two photos as a spot check.
+- [ ] Clean up: `rm -rf /tmp/glacier_restore`. The thawed copy in S3 expires by itself after `restore-days`.
+
+**Wrap up**
+- [ ] Walk through "What must survive outside pve3" and fix anything that has drifted, including the Bitwarden backups in the safety deposit box.
 - [ ] Fix this runbook where it was wrong.
+- [ ] Add a line to the log below and commit it.
+
+### Practice log
+
+| Date | Laptop dry run | VM restore | Glacier restore | Notes |
+|---|---|---|---|---|
+| | | | | |
