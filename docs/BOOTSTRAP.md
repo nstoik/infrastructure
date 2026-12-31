@@ -1,6 +1,6 @@
 # Bootstrap and Disaster Recovery
 
-How to rebuild the home lab from a laptop or PC when pve3, and every VM on it (including any ops VM), is gone. Work through it top to bottom.
+How to rebuild the home lab from a laptop or PC when pve3, and every VM on it (including the ops VM), is gone. Work through it top to bottom.
 
 ## What must survive outside pve3
 
@@ -17,7 +17,7 @@ The rebuild depends only on the things below. Check them now and then, not just 
 - [ ] **PBS** (`pbs.home.stechsolutions.ca`, a separate machine) holds the VM backups (daily `backup-daily` job on pve3).
 - [ ] **AWS S3 Deep Archive** (bucket `rclone-glacier-backup`, `ca-west-1`) holds the photos, business data and safekeep files. PBS uploads them every night with rclone, after syncoid copies them from storage.
 - [ ] A **Proxmox VE install USB** (and a PBS one), or a way to make one.
-- [ ] **An ops VM, if one exists**, holds nothing that isn't also in GitHub, Bitwarden or the vault. Its own SSH key is deployed by the repo, so it can be made again; the laptop path uses your key from Bitwarden.
+- [ ] **The ops VM** (`ops`, 357) holds nothing that isn't also in GitHub, Bitwarden or the vault, so it can be rebuilt from the repo instead of restored. Any SSH key of its own is deployed by the repo and can be made again; the laptop path uses your key from Bitwarden.
 
 Not covered yet: there is no offsite copy of the VM backups. An offsite PBS at a second location is planned for later.
 
@@ -68,7 +68,8 @@ Restore each VM from **pbs** in the Proxmox web page (select the backup, **Resto
   - [ ] **docker-01 (352)**: media and downloads. Check it mounts storage's NFS shares.
   - [ ] **vpn (355)**
   - [ ] **homeassistant (356)**
-  - [ ] Later VMs when they exist (git server, ops VM).
+  - [ ] **ops (357)**: nothing depends on it.
+  - [ ] Later VMs when they exist (git server).
 - [ ] `ansible-playbook playbooks/hosts_configure.yaml --check` for drift.
 
 ## 5. Rebuild VMs from the repo (no backup)

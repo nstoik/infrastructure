@@ -1,0 +1,7 @@
+---
+# Host variables for ops.home.stechsolutions.ca
+
+# other variables are set in group_vars/proxmox_vms.yaml and
+# proxmox_vms/hosts.yaml
+
+ansible_host: ops.home.stechsolutions.ca

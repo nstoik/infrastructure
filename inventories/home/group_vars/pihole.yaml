@@ -33,6 +33,8 @@ pihole_dns_entries:
     ip: 10.10.5.27
   - domain: "vpn.home.stechsolutions.ca"
     ip: 10.10.5.28
+  - domain: "ops.home.stechsolutions.ca"
+    ip: 10.10.5.29
 
 # CNAME entries to add to Pi-hole
 # add_hostname: true will add the hostname as a CNAME entry
