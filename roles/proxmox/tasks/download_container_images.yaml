@@ -10,9 +10,19 @@
     # Download the container template images
     - name: Download the container template images
       ansible.builtin.command:
-        cmd: >
-          pveam download {{ proxmox_template_storage }} {{ item.image }}
+        cmd: pveam download {{ proxmox_template_storage }} {{ item.image }}
+        creates: "{{ proxmox_template_cache_path }}/{{ item.image }}"
       loop: "{{ proxmox_container_imgs }}"
       become: true
-      when: inventory_hostname in item.proxmox_nodes
-      changed_when: false
+      when: item.state | default('present') == 'present' and
+            inventory_hostname in item.proxmox_nodes
+
+    # Remove the container template images that are absent
+    - name: Remove the container template images that are absent
+      ansible.builtin.command:
+        cmd: pveam remove {{ proxmox_template_storage }}:vztmpl/{{ item.image }}
+        removes: "{{ proxmox_template_cache_path }}/{{ item.image }}"
+      loop: "{{ proxmox_container_imgs }}"
+      become: true
+      when: item.state | default('present') == 'absent' and
+            inventory_hostname in item.proxmox_nodes

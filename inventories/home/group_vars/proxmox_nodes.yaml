@@ -116,15 +116,22 @@ proxmox_cloud_imgs:
   - url: "https://cloud-images.ubuntu.com/releases/26.04/release/ubuntu-26.04-server-cloudimg-amd64.img"
     template_name: "ubuntu-26.04-server-cloudimg"
     id: 9002
-    state: "present"
+    # Rebuilt on every run, so it has the latest image updates
+    state: "recreate"
     # List of proxmox nodes to download the cloud image to
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
 
 # Proxmox container images
+# state: present (default) or absent. A new image version has a new file
+# name: add it as present and set the old one to absent to remove it.
 proxmox_container_imgs:
+  # Deprecated: new containers use 26.04. Set to absent once no container
+  # definition uses it.
   - image: "ubuntu-24.04-standard_24.04-2_amd64.tar.zst"
+    state: "present"
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
   - image: "ubuntu-26.04-standard_26.04-1_amd64.tar.zst"
+    state: "present"
     proxmox_nodes: "{{ groups['proxmox_nodes'] }}"
 
 # Proxmox Permissions and ACLs

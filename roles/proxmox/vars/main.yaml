@@ -11,8 +11,9 @@ proxmox_backup_healthchecks_deps:
 # Where to store ISOs
 proxmox_iso_path: /var/lib/vz/template/iso
 
-# What storage to store container templates
+# What storage to store container templates, and its template folder
 proxmox_template_storage: local
+proxmox_template_cache_path: /var/lib/vz/template/cache
 
 proxmox_template_memory: 2048
 
