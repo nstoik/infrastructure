@@ -74,6 +74,7 @@ Git hooks installed by `./scripts/git-init.sh` block unencrypted vault files: a 
 - [docs/USAGE.md](docs/USAGE.md) — playbook usage and examples
 - [docs/TAGS.md](docs/TAGS.md) — complete tag reference (tags follow `role` and `role.subtask`)
 - [docs/MANUAL_CONFIG.md](docs/MANUAL_CONFIG.md) — steps that require manual post-deploy work
+- [docs/BOOTSTRAP.md](docs/BOOTSTRAP.md) — disaster recovery: rebuilding from a laptop when pve3 is lost
 - [docs/services/proxmox.md](docs/services/proxmox.md) — Proxmox bootstrapping and VM management
 - [docs/services/cloud_hosts.md](docs/services/cloud_hosts.md) — DigitalOcean cloud host setup
 - [docs/services/homeassistant.md](docs/services/homeassistant.md) — Home Assistant initial setup, config deploys and the HTTPS route
