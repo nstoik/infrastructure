@@ -5,3 +5,14 @@
 # proxmox_vms/hosts.yaml
 
 ansible_host: ops.home.stechsolutions.ca
+
+# TODO: Remove this override once Issue #44 (neofetch -> fastfetch migration) is merged.
+# neofetch was removed from Ubuntu 26.04, which ships fastfetch instead, so this
+# host overrides base_packages to swap it out.
+base_packages:
+  - fastfetch
+  - git
+  - inxi
+  - jq
+  - libcap2-bin  # required by community.general.capabilities (gping/trippy)
+  - vnstat
