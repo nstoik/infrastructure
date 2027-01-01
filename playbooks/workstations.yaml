@@ -50,6 +50,11 @@
         PIPX_FETCH_PYTHON: missing
       vars:
         workstation_pipx: "/home/{{ default_user }}/.local/bin/pipx"
+      module_defaults:
+        community.general.pipx:
+          executable: "{{ workstation_pipx }}"
+        community.general.pipx_info:
+          executable: "{{ workstation_pipx }}"
       tags:
         - workstation
         - workstation.pipx
@@ -63,14 +68,11 @@
           community.general.pipx:
             name: pipx
             state: latest
-            executable: "{{ workstation_pipx }}"
 
         - name: List the pipx apps and their Python versions
-          ansible.builtin.command:
-            cmd: "{{ workstation_pipx }} list --json"
+          community.general.pipx_info:
+            include_raw: true
           register: workstation_pipx_list
-          changed_when: false
-          check_mode: false
 
         # pipx keeps an app's Python on upgrade, so move apps on another
         # version (the injected packages come along)
@@ -79,10 +81,8 @@
             name: "{{ item.key }}"
             state: reinstall
             python: "{{ workstation_pipx_python }}"
-            executable: "{{ workstation_pipx }}"
           loop: >-
-            {{ (workstation_pipx_list.stdout | from_json).venvs | dict2items
-               | rejectattr('key', 'equalto', 'pipx')
+            {{ workstation_pipx_list.raw_output.venvs | dict2items
                | rejectattr('value.metadata.python_version', 'match',
                             'Python ' ~ (workstation_pipx_python | regex_escape) ~ '[.]')
                | selectattr('key', 'in', workstation_pipx_packages | map(attribute='name'))
@@ -96,7 +96,6 @@
             state: latest
             include_injected: true
             python: "{{ workstation_pipx_python }}"
-            executable: "{{ workstation_pipx }}"
           loop: "{{ workstation_pipx_packages }}"
           loop_control:
             label: "{{ item.name }}"
@@ -106,7 +105,6 @@
             name: "{{ item.name }}"
             state: inject
             inject_packages: "{{ item.inject }}"
-            executable: "{{ workstation_pipx }}"
           loop: "{{ workstation_pipx_packages | selectattr('inject', 'defined') }}"
           loop_control:
             label: "{{ item.name }}"

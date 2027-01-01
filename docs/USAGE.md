@@ -63,7 +63,7 @@ Install or upgrade only the pipx packages:
 ansible-playbook playbooks/workstations.yaml --limit=$(hostname) --tags=workstation.pipx
 ```
 
-Pipx packages are defined in `inventories/workstations/group_vars/all/main.yaml` under `workstation_pipx_packages`, with the packages to inject into each. The playbook installs a current pipx for your user at `~/.local/bin/pipx` (Ubuntu 24.04's is too old), puts every package on `workstation_pipx_python` (3.13, downloaded by pipx if needed) and upgrades them to the latest version on every run.
+Pipx packages are defined in `inventories/workstations/group_vars/all/main.yaml` under `workstation_pipx_packages`, with the packages to inject into each. Every run puts them on `workstation_pipx_python` and upgrades them to the latest version.
 
 ### Service-Specific Playbooks
 Configure services managed through dedicated playbooks:
