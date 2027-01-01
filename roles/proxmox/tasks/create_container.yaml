@@ -22,6 +22,8 @@
         state: file
         suffix: .pub
       register: proxmox_ssh_key_tempfile
+      # Also in --check, so the next step has a path; removed at the end
+      check_mode: false
 
     # Assert that an SSH key exists for the default user before using it
     - name: Assert SSH key exists for {{ default_user }}
@@ -61,3 +63,4 @@
       ansible.builtin.file:
         path: "{{ proxmox_ssh_key_tempfile.path }}"
         state: absent
+      check_mode: false
