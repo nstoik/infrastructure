@@ -12,11 +12,12 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
 
       - name: Install dependencies
         run: |
-          pip3 install ansible-core ansible-lint yamllint jmespath
+          # 2.22+ handles sudo-rs (Ubuntu 26.04) become prompts
+          pip3 install 'ansible-core>=2.22' ansible-lint yamllint jmespath
           ansible-galaxy install -r requirements.yaml
 
       - name: Create vault_pass.txt
