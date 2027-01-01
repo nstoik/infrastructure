@@ -4,8 +4,11 @@
 # Select inventory first: source scripts/select-inventory.sh workstations
 #
 # Variables (defined in inventories/workstations/group_vars/all/main.yaml):
-#   workstation_pipx_packages: list of pipx apps to install for default_user
-#     each entry: { name: <package> }
+#   workstation_pipx_python: Python version for every pipx app (pipx downloads it
+#     if the system doesn't have it)
+#   workstation_pipx_packages: list of pipx apps to install and keep at the latest
+#     version for default_user
+#     each entry: { name: <package>, inject: [<package>, ...] (optional) }
 
 - name: Configure workstations
   hosts: all
@@ -37,20 +40,73 @@
         - base.timezone
         - base.user
 
-    # TODO: migrate to community.general.pipx with state: latest once workstations
-    # are on Ubuntu 26.04 (ships pipx 1.8, meets module's 1.7.0 minimum).
-    # See https://github.com/nstoik/infrastructure/issues/203
-    - name: Install pipx packages
-      ansible.builtin.command:
-        cmd: "pipx install {{ item.name }}"
-      loop: "{{ workstation_pipx_packages }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: pipx_result
-      changed_when: "'already seems to be installed' not in pipx_result.stdout"
-      failed_when: pipx_result.rc != 0 and 'already seems to be installed' not in pipx_result.stdout
+    # The apt pipx on Ubuntu 24.04 (1.4) is too old for community.general.pipx
+    # (needs 1.7) and can't download a Python, so install a current pipx for the
+    # user with it and use that one from here on.
+    - name: Manage pipx packages
       become: true
       become_user: "{{ default_user }}"
+      environment:
+        PIPX_FETCH_PYTHON: missing
+      vars:
+        workstation_pipx: "/home/{{ default_user }}/.local/bin/pipx"
       tags:
         - workstation
         - workstation.pipx
+      block:
+        - name: Install a current pipx for the user
+          ansible.builtin.command:
+            cmd: /usr/bin/pipx install "pipx>=1.7"
+            creates: "{{ workstation_pipx }}"
+
+        - name: Keep the user's pipx up to date
+          community.general.pipx:
+            name: pipx
+            state: latest
+            executable: "{{ workstation_pipx }}"
+
+        - name: List the pipx apps and their Python versions
+          ansible.builtin.command:
+            cmd: "{{ workstation_pipx }} list --json"
+          register: workstation_pipx_list
+          changed_when: false
+          check_mode: false
+
+        # pipx keeps an app's Python on upgrade, so move apps on another
+        # version (the injected packages come along)
+        - name: Reinstall pipx apps on Python {{ workstation_pipx_python }}
+          community.general.pipx:
+            name: "{{ item.key }}"
+            state: reinstall
+            python: "{{ workstation_pipx_python }}"
+            executable: "{{ workstation_pipx }}"
+          loop: >-
+            {{ (workstation_pipx_list.stdout | from_json).venvs | dict2items
+               | rejectattr('key', 'equalto', 'pipx')
+               | rejectattr('value.metadata.python_version', 'match',
+                            'Python ' ~ (workstation_pipx_python | regex_escape) ~ '[.]')
+               | selectattr('key', 'in', workstation_pipx_packages | map(attribute='name'))
+               | list }}
+          loop_control:
+            label: "{{ item.key }}"
+
+        - name: Install or upgrade the pipx apps
+          community.general.pipx:
+            name: "{{ item.name }}"
+            state: latest
+            include_injected: true
+            python: "{{ workstation_pipx_python }}"
+            executable: "{{ workstation_pipx }}"
+          loop: "{{ workstation_pipx_packages }}"
+          loop_control:
+            label: "{{ item.name }}"
+
+        - name: Inject the extra packages
+          community.general.pipx:
+            name: "{{ item.name }}"
+            state: inject
+            inject_packages: "{{ item.inject }}"
+            executable: "{{ workstation_pipx }}"
+          loop: "{{ workstation_pipx_packages | selectattr('inject', 'defined') }}"
+          loop_control:
+            label: "{{ item.name }}"

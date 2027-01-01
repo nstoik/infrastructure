@@ -26,9 +26,18 @@ base_group_additional_packages:
   - pipx
   - qrencode
 
+# ansible-core 2.22+ (needed for sudo-rs on Ubuntu 26.04 hosts) needs Python 3.13
+workstation_pipx_python: "3.13"
 workstation_pipx_packages:
   - name: ansible-core
+    inject:
+      - aiohttp
+      - boto3
+      - botocore
+      - jmespath
   - name: ansible-lint
+    inject:
+      - jmespath
   - name: asciinema
   - name: pipenv
   - name: python-kasa

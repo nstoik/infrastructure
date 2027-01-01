@@ -89,7 +89,7 @@ ansible-playbook playbooks/workstations.yaml --limit=$(hostname) --tags=workstat
 ```
 
 - `workstation` - All workstation-specific tasks
-- `workstation.pipx` - Install pipx packages defined in `workstation_pipx_packages`
+- `workstation.pipx` - Install or upgrade the pipx packages in `workstation_pipx_packages` on `workstation_pipx_python`
 
 ## Additional Service Tags
 
