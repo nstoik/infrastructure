@@ -26,8 +26,7 @@ base_group_additional_packages:
   - pipx
   - qrencode
 
-# ansible-core 2.22+ (needed for sudo-rs on Ubuntu 26.04 hosts) needs Python 3.13
-workstation_pipx_python: "3.13"
+# pipx apps for default_user, on the system Python (3.14 on Ubuntu 26.04)
 workstation_pipx_packages:
   - name: ansible-core
     inject:

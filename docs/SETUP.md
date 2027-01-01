@@ -10,19 +10,18 @@ Setup and installation instructions for a new development environment to modify 
 Go through the steps to add it to the path and enable autocomplete.
 
 ### Ansible Installation
-Install Ansible and required tools via Pipx. Ansible needs ansible-core 2.22 or newer: older versions can't answer sudo-rs's password prompt, so `become` times out on Ubuntu 26.04 hosts. 2.22 needs Python 3.13, which Ubuntu 24.04 doesn't have, and 24.04's pipx (1.4) can't download one. So install a current pipx for your user first, and have it fetch Python 3.13:
+Install Ansible and required tools via pipx. Workstations run Ubuntu 26.04 or newer, whose pipx (1.8) and Python (3.14) are new enough. Ansible needs ansible-core 2.22 or newer: older versions can't answer sudo-rs's password prompt, so `become` times out on Ubuntu 26.04 hosts.
 
 ```bash
-pipx install "pipx>=1.7"
-PIPX=~/.local/bin/pipx  # the new pipx; /usr/bin/pipx comes first in PATH
-$PIPX install --fetch-missing-python --python 3.13 "ansible-core>=2.22"
-$PIPX inject ansible-core aiohttp boto3 botocore jmespath
-$PIPX install --fetch-missing-python --python 3.13 ansible-lint
-$PIPX inject ansible-lint jmespath
-$PIPX install yamllint
+sudo apt install pipx
+pipx install "ansible-core>=2.22"
+pipx inject ansible-core aiohttp boto3 botocore jmespath
+pipx install ansible-lint
+pipx inject ansible-lint jmespath
+pipx install yamllint
 ```
 
-If ansible-core or ansible-lint is already installed (for example by `playbooks/workstations.yaml`), run `$PIPX uninstall ansible-core ansible-lint` first: `install --force` keeps the old Python. Check with `ansible --version`, which should show `core 2.22` or newer and Python 3.13.
+Check with `ansible --version`, which should show `core 2.22` or newer on Python 3.14. Once the repo is set up, `playbooks/workstations.yaml --tags=workstation.pipx` installs and upgrades these and the other pipx apps (see [USAGE.md](USAGE.md)).
 
 ### Bitwarden SSH Agent
 

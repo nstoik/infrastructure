@@ -4,8 +4,6 @@
 # Select inventory first: source scripts/select-inventory.sh workstations
 #
 # Variables (defined in inventories/workstations/group_vars/all/main.yaml):
-#   workstation_pipx_python: Python version for every pipx app (pipx downloads it
-#     if the system doesn't have it)
 #   workstation_pipx_packages: list of pipx apps to install and keep at the latest
 #     version for default_user
 #     each entry: { name: <package>, inject: [<package>, ...] (optional) }
@@ -40,62 +38,20 @@
         - base.timezone
         - base.user
 
-    # The apt pipx on Ubuntu 24.04 (1.4) is too old for community.general.pipx
-    # (needs 1.7) and can't download a Python, so install a current pipx for the
-    # user with it and use that one from here on.
+    # Uses Ubuntu's pipx (1.8 on 26.04; community.general.pipx needs 1.7+) and
+    # the system Python, so workstations must be on Ubuntu 26.04 or newer
     - name: Manage pipx packages
       become: true
       become_user: "{{ default_user }}"
-      environment:
-        PIPX_FETCH_PYTHON: missing
-      vars:
-        workstation_pipx: "/home/{{ default_user }}/.local/bin/pipx"
-      module_defaults:
-        community.general.pipx:
-          executable: "{{ workstation_pipx }}"
-        community.general.pipx_info:
-          executable: "{{ workstation_pipx }}"
       tags:
         - workstation
         - workstation.pipx
       block:
-        - name: Install a current pipx for the user
-          ansible.builtin.command:
-            cmd: /usr/bin/pipx install "pipx>=1.7"
-            creates: "{{ workstation_pipx }}"
-
-        - name: Keep the user's pipx up to date
-          community.general.pipx:
-            name: pipx
-            state: latest
-
-        - name: List the pipx apps and their Python versions
-          community.general.pipx_info:
-            include_raw: true
-          register: workstation_pipx_list
-
-        # pipx keeps an app's Python on upgrade, so move apps on another
-        # version (the injected packages come along)
-        - name: Reinstall pipx apps on Python {{ workstation_pipx_python }}
-          community.general.pipx:
-            name: "{{ item.key }}"
-            state: reinstall
-            python: "{{ workstation_pipx_python }}"
-          loop: >-
-            {{ workstation_pipx_list.raw_output.venvs | dict2items
-               | rejectattr('value.metadata.python_version', 'match',
-                            'Python ' ~ (workstation_pipx_python | regex_escape) ~ '[.]')
-               | selectattr('key', 'in', workstation_pipx_packages | map(attribute='name'))
-               | list }}
-          loop_control:
-            label: "{{ item.key }}"
-
         - name: Install or upgrade the pipx apps
           community.general.pipx:
             name: "{{ item.name }}"
             state: latest
             include_injected: true
-            python: "{{ workstation_pipx_python }}"
           loop: "{{ workstation_pipx_packages }}"
           loop_control:
             label: "{{ item.name }}"
