@@ -93,8 +93,6 @@ all:
             cores: 2
             memory: 2048
             balloon: 1024
-        # Operations VM: runs scheduled Ansible and other jobs against the
-        # lab. Nothing on it is the only copy (see docs/BOOTSTRAP.md).
         ops.home.stechsolutions.ca:
           base_docker_install: true
           base_docker_config: false
