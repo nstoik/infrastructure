@@ -58,12 +58,12 @@ source scripts/select-inventory.sh workstations
 ansible-playbook playbooks/workstations.yaml --limit=$(hostname)
 ```
 
-Run only pipx package installation:
+Install or upgrade only the pipx packages:
 ```bash
 ansible-playbook playbooks/workstations.yaml --limit=$(hostname) --tags=workstation.pipx
 ```
 
-Pipx packages are defined in `inventories/workstations/group_vars/all/main.yaml` under `workstation_pipx_packages`.
+Pipx packages are defined in `inventories/workstations/group_vars/all/main.yaml` under `workstation_pipx_packages`, with the packages to inject into each. Every run upgrades them to the latest version. This needs Ubuntu 26.04 or newer (its pipx is 1.8).
 
 ### Service-Specific Playbooks
 Configure services managed through dedicated playbooks:

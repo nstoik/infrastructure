@@ -4,8 +4,9 @@
 # Select inventory first: source scripts/select-inventory.sh workstations
 #
 # Variables (defined in inventories/workstations/group_vars/all/main.yaml):
-#   workstation_pipx_packages: list of pipx apps to install for default_user
-#     each entry: { name: <package> }
+#   workstation_pipx_packages: list of pipx apps to install and keep at the latest
+#     version for default_user
+#     each entry: { name: <package>, inject: [<package>, ...] (optional) }
 
 - name: Configure workstations
   hosts: all
@@ -37,20 +38,33 @@
         - base.timezone
         - base.user
 
-    # TODO: migrate to community.general.pipx with state: latest once workstations
-    # are on Ubuntu 26.04 (ships pipx 1.8, meets module's 1.7.0 minimum).
-    # See https://github.com/nstoik/infrastructure/issues/203
-    - name: Install pipx packages
-      ansible.builtin.command:
-        cmd: "pipx install {{ item.name }}"
-      loop: "{{ workstation_pipx_packages }}"
-      loop_control:
-        label: "{{ item.name }}"
-      register: pipx_result
-      changed_when: "'already seems to be installed' not in pipx_result.stdout"
-      failed_when: pipx_result.rc != 0 and 'already seems to be installed' not in pipx_result.stdout
+    # Uses Ubuntu's pipx (1.8 on 26.04; community.general.pipx needs 1.7+) and
+    # the system Python, so workstations must be on Ubuntu 26.04 or newer
+    - name: Manage pipx packages
       become: true
       become_user: "{{ default_user }}"
       tags:
         - workstation
         - workstation.pipx
+      block:
+        - name: Install or upgrade the pipx apps
+          community.general.pipx:
+            name: "{{ item.name }}"
+            state: latest
+            include_injected: true
+          loop: "{{ workstation_pipx_packages }}"
+          loop_control:
+            label: "{{ item.name }}"
+          register: workstation_pipx_installed
+
+        # In --check, an app that isn't installed yet has nothing to inject into
+        # (the module reports an empty application for it), so skip it there
+        - name: Inject the extra packages
+          community.general.pipx:
+            name: "{{ item.item.name }}"
+            state: inject
+            inject_packages: "{{ item.item.inject }}"
+          loop: "{{ workstation_pipx_installed.results | selectattr('item.inject', 'defined') }}"
+          loop_control:
+            label: "{{ item.item.name }}"
+          when: item.application | length > 0 or not ansible_check_mode
