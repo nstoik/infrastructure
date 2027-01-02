@@ -36,9 +36,7 @@ base_apt_upgrade_packages: "dist"
 # for proxmox nodes
 security_ssh_permit_root_login: "yes"
 security_ssh_password_authentication: "yes"
-security_ssh_allowed_users:
-  - "{{ default_user }}"
-  - "root"
+security_ssh_allowed_users: "{{ [default_user, 'root'] + base_ansible_user_ssh }}"
 
 # Enable ZFS collector for prometheus-node-exporter on PBS
 base_node_exporter_zfs_collector: true

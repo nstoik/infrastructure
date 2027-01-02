@@ -10,6 +10,7 @@
 #   - base_apt_update_packages: boolean to update apt packages or skip
 #   - base_docker_install: boolean to install docker
 #   - base_user_run_setup: boolean to setup a user
+#   - base_ansible_user_setup: boolean to set up the automation user (setup_ansible_user.yaml)
 #   - base_postfix: dictionary of postfix configuration
 #   - base_timezone: timezone to set
 #   - base_netplan: dictionary of netplan configuration
@@ -97,6 +98,19 @@
   tags:
     - base
     - base.user
+
+# the automation user that the ops VM connects as
+- name: Setup the ansible user
+  ansible.builtin.include_tasks:
+    file: setup_ansible_user.yaml
+    apply:
+      tags:
+        - base
+        - base.ansible_user
+  when: base_ansible_user_setup is true
+  tags:
+    - base
+    - base.ansible_user
 
 # install docker when the flag is set
 - name: Install docker

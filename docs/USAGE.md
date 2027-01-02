@@ -38,6 +38,30 @@ Dry run (check mode):
 ansible-playbook playbooks/hosts_configure.yaml --check
 ```
 
+### The ansible user
+Every home host except docker-cloud-01 and vpn.arnie-karen has an `ansible` user for automation from the ops VM:
+
+- It has no password and passwordless sudo.
+- Its only key is `secret_ansible_ssh_key` in the vault, accepted only from ops (`base_ansible_user_from`, 10.10.5.29).
+- ops gets the private half at `~/.ssh/id_ed25519_ansible` (`base_ansible_controller`).
+
+`nelson` is unchanged: a laptop or PC still connects as `nelson` with its Bitwarden key and the vault's sudo password, which is also the way back in if the `ansible` user breaks ([BOOTSTRAP.md](BOOTSTRAP.md)).
+
+From ops, run a playbook as the ansible user with:
+```bash
+export ANSIBLE_REMOTE_USER=ansible ANSIBLE_PRIVATE_KEY_FILE=~/.ssh/id_ed25519_ansible
+ansible all -m ping
+```
+
+Set up or update it (`base.ansible_user` and the security role, which adds it to `AllowUsers` and sudoers):
+```bash
+ansible-playbook playbooks/hosts_configure.yaml --limit=<host> --tags=base.ansible_user,base.geerlingguy.security
+ansible-playbook playbooks/proxmox/pve_hosts.yaml --tags=base.ansible_user,base.geerlingguy.security
+ansible-playbook playbooks/proxmox/pbs_hosts.yaml --tags=base.ansible_user,base.geerlingguy.security
+```
+
+To rotate the key, generate a new one (`ssh-keygen -t ed25519 -N "" -C ansible@ops -f <file>`), replace both halves in the vault, and rerun the commands above. To remove the user from a host, set `base_ansible_user_state: absent` for it and rerun.
+
 ### System Updates
 Update base packages on all hosts:
 

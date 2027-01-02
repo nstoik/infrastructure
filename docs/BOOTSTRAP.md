@@ -17,7 +17,7 @@ The rebuild depends only on the things below. Check them now and then, not just 
 - [ ] **PBS** (`pbs.home.stechsolutions.ca`, a separate machine) holds the VM backups (daily `backup-daily` job on pve3).
 - [ ] **AWS S3 Deep Archive** (bucket `rclone-glacier-backup`, `ca-west-1`) holds the photos, business data and safekeep files. PBS uploads them every night with rclone, after syncoid copies them from storage.
 - [ ] A **Proxmox VE install USB** (and a PBS one), or a way to make one.
-- [ ] **The ops VM** (`ops`, 357) holds nothing that isn't also in GitHub, Bitwarden or the vault, so it can be rebuilt from the repo instead of restored. The laptop path uses your key from Bitwarden.
+- [ ] **The ops VM** (`ops`, 357) holds nothing that isn't also in GitHub, Bitwarden or the vault, so it can be rebuilt from the repo instead of restored. The laptop path uses your key from Bitwarden and connects as `nelson`, never as the `ansible` user, whose key only works from ops.
 
 Not covered yet: there is no offsite copy of the VM backups. An offsite PBS at a second location is planned for later.
 

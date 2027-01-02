@@ -13,6 +13,13 @@ base_timezone: "America/Edmonton"
 base_controller_user: "{{ default_user }}"
 known_hosts_ansible_file: "/home/{{ base_controller_user }}/.ssh/known_hosts_ansible"
 
+# The automation user: the ops VM connects as it with its own key, accepted
+# only from ops. nelson and its keys are unchanged (docs/BOOTSTRAP.md).
+# Hosts reached over another path (docker-cloud-01, vpn.arnie-karen) turn it off.
+base_ansible_user_setup: true
+base_ansible_user_from:
+  - 10.10.5.29  # ops
+
 # smtp variables
 smtp_host: "smtp.mailgun.org"
 smtp_port: 587
@@ -66,10 +73,13 @@ security_ssh_gss_api_authentication: "no"
 security_ssh_x11_forwarding: "no"
 security_sshd_state: started
 security_ssh_restart_handler_state: restarted
-security_ssh_allowed_users: ["{{ default_user }}"]
+security_ssh_allowed_users: "{{ [default_user] + base_ansible_user_ssh }}"
 security_ssh_allowed_groups: []
 
-security_sudoers_passwordless: []
+# the ansible user (when set up) has passwordless sudo: scheduled runs can't
+# type a password, and its key only works from ops
+base_ansible_user_ssh: "{{ [base_ansible_user | default('ansible')] if base_ansible_user_setup | default(false) else [] }}"
+security_sudoers_passwordless: "{{ base_ansible_user_ssh }}"
 security_sudoers_passworded: ["{{ default_user }}"]
 
 security_autoupdate_enabled: true
