@@ -76,6 +76,13 @@ base_users:
       - sudo
     add_ssh_keys: false
 
+# the automation user the ops VM connects as (setup_ansible_user.yaml)
+base_ansible_user_setup: false
+base_ansible_user: ansible
+base_ansible_user_state: present
+base_ansible_user_from: []
+base_ansible_controller: false
+
 # default dotfiles repo used as fallback when base_users[].dotfiles.repo is not set
 base_dotfiles_repo: https://github.com/nstoik/dotfiles
 

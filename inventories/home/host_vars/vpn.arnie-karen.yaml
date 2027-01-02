@@ -4,3 +4,7 @@
 ansible_host: 10.50.50.3
 ansible_user: arnie
 ansible_become_password: "{{ secret_become_pass_arnie }}"
+
+# Remote site, not reached from ops's address: no ansible user yet
+# (follow-up: Tailscale or UniFi Teleport)
+base_ansible_user_setup: false

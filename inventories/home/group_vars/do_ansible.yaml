@@ -10,6 +10,10 @@
 
 ansible_become_password: "{{ secret_become_pass }}"
 
+# Droplets are reached over the internet, not from ops's address, so no
+# ansible user yet (follow-up: Tailscale or UniFi Teleport)
+base_ansible_user_setup: false
+
 # variables for digitalocean
 digitalocean_droplet_size: s-1vcpu-1gb
 digitalocean_droplet_region: tor1

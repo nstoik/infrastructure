@@ -62,6 +62,7 @@
       tags:
         - base.apt
         - base.user
+        - base.ansible_user
         - base.timezone
 
     # Update the proxmox permissions

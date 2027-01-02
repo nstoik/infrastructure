@@ -1,0 +1,60 @@
+---
+# The automation user: a locked account with no password, whose only SSH key
+# is accepted from the ops VM (base_ansible_user_from), with passwordless sudo
+# (security_sudoers_passwordless). nelson is untouched, so a laptop or PC can
+# always get in with its own key (docs/BOOTSTRAP.md).
+#
+# inputs:
+#   - base_ansible_user: user name
+#   - base_ansible_user_state: present, or absent to remove the user
+#   - base_ansible_user_from: addresses allowed to use the key (from=)
+#   - base_ansible_controller: true on the host that connects as this user;
+#     it gets the private key for the default user
+#   - secret_ansible_ssh_key: { public, private } in the vault
+
+- name: Check that the ansible user's key is in the vault
+  ansible.builtin.assert:
+    that:
+      - secret_ansible_ssh_key.public is defined
+      - secret_ansible_ssh_key.private is defined
+    fail_msg: >-
+      secret_ansible_ssh_key (public and private) is missing from the vault.
+      See docs/USAGE.md#the-ansible-user.
+    quiet: true
+  when: base_ansible_user_state == 'present'
+
+- name: Manage user {{ base_ansible_user }}
+  ansible.builtin.user:
+    name: "{{ base_ansible_user }}"
+    state: "{{ base_ansible_user_state }}"
+    shell: /bin/bash
+    password: "!"
+    update_password: always
+    remove: true
+  become: true
+
+- name: Allow the ops key for {{ base_ansible_user }}
+  ansible.posix.authorized_key:
+    user: "{{ base_ansible_user }}"
+    key: "{{ secret_ansible_ssh_key.public }}"
+    key_options: >-
+      from="{{ base_ansible_user_from | join(',') }}",no-agent-forwarding,no-port-forwarding,no-X11-forwarding
+    exclusive: true
+    state: present
+  become: true
+  # in --check the user may not exist yet
+  ignore_errors: "{{ ansible_check_mode }}"
+  when: base_ansible_user_state == 'present'
+
+- name: Install the ansible user's private key for {{ default_user }}
+  ansible.builtin.copy:
+    content: "{{ secret_ansible_ssh_key.private | trim }}\n"
+    dest: "/home/{{ default_user }}/.ssh/id_ed25519_ansible"
+    owner: "{{ default_user }}"
+    group: "{{ default_user }}"
+    mode: '0600'
+  become: true
+  no_log: true
+  when:
+    - base_ansible_controller | default(false) is true
+    - base_ansible_user_state == 'present'

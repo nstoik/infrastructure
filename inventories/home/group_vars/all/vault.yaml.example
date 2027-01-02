@@ -12,6 +12,15 @@ secret_ssh_keys:
     - name: "Device Name 1"
       key: change_me
 
+# The ansible user's key (docs/USAGE.md#the-ansible-user). Only ops uses the
+# private half; hosts accept the public half only from ops's address.
+secret_ansible_ssh_key:
+  public: ssh-ed25519 change_me ansible@ops
+  private: |
+    -----BEGIN OPENSSH PRIVATE KEY-----
+    change_me
+    -----END OPENSSH PRIVATE KEY-----
+
 # Digitalocean secrets
 secret_do_token: change_me
 
