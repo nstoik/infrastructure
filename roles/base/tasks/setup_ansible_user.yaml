@@ -1,5 +1,6 @@
 ---
-# The automation user: a locked account with no password, whose only SSH key
+# The automation user: an account with no password ("*", not the "!" lock,
+# which sshd refuses keys for without PAM), whose only SSH key
 # is accepted from the ops VM (base_ansible_user_from), with passwordless sudo
 # (security_sudoers_passwordless). nelson is untouched, so a laptop or PC can
 # always get in with its own key (docs/BOOTSTRAP.md).
@@ -28,7 +29,7 @@
     name: "{{ base_ansible_user }}"
     state: "{{ base_ansible_user_state }}"
     shell: /bin/bash
-    password: "!"
+    password: "*"
     update_password: always
     remove: true
   become: true
