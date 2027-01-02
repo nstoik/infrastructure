@@ -24,6 +24,7 @@ ansible-playbook playbooks/hosts_configure.yaml --tags=base
 - `base.swap` - Configure swap file (when `base_swap_file_setup` is true)
 - `base.timezone` - Configure the system timezone
 - `base.netplan` - Configure netplan networking
+- `base.zswap` - Turn on zswap in front of the swap file (when `base_zswap_setup` is true)
 - `base.zram` - Configure zram compressed swap (when `base_zram_setup` is true)
 
 ## Cloudflare Tags

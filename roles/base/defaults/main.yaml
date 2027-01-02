@@ -172,6 +172,13 @@ base_swap_file:
   path: /swapfile
   size: 2G
 
+# zswap: compressed cache in RAM in front of a swap file (built into the
+# kernel, so no extra packages); needs a swap file, e.g. base_swap_file_setup
+base_zswap_setup: false
+base_zswap_compressor: zstd
+base_zswap_zpool: zsmalloc
+base_zswap_max_pool_percent: 20
+
 # zram compressed swap
 base_zram_setup: false
 base_zram_size_percent: 25

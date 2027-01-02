@@ -72,6 +72,9 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pbs_acme
+        apply:
+          tags:
+            - proxmox.pbs.acme
       tags:
         - proxmox.pbs.acme
 

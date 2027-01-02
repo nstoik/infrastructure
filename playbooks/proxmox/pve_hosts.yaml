@@ -85,6 +85,9 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pve_notifications
+        apply:
+          tags:
+            - proxmox.pve.notifications
       tags:
         - proxmox.pve.notifications
 
@@ -102,6 +105,9 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pve_acme
+        apply:
+          tags:
+            - proxmox.pve.acme
       when: proxmox_acme_setup
       tags:
         - proxmox.pve.acme
@@ -111,6 +117,9 @@
       ansible.builtin.include_role:
         name: proxmox
         tasks_from: pve_backup_healthchecks
+        apply:
+          tags:
+            - proxmox.pve.backup.healthchecks
       when: proxmox_backup_healthchecks_setup
       tags:
         - proxmox.pve.backup.healthchecks

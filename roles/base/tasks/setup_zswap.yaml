@@ -1,0 +1,22 @@
+---
+# zswap is built into the kernel; these sysfs settings are applied at every
+# boot by systemd-tmpfiles, so kernel updates need nothing extra.
+- name: Configure zswap
+  become: true
+  tags:
+    - base
+    - base.zswap
+  block:
+    - name: Write the zswap settings
+      ansible.builtin.copy:
+        dest: /etc/tmpfiles.d/zswap.conf
+        content: |
+          # Managed by Ansible (base role)
+          w /sys/module/zswap/parameters/compressor - - - - {{ base_zswap_compressor }}
+          w /sys/module/zswap/parameters/zpool - - - - {{ base_zswap_zpool }}
+          w /sys/module/zswap/parameters/max_pool_percent - - - - {{ base_zswap_max_pool_percent }}
+          w /sys/module/zswap/parameters/enabled - - - - Y
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Apply zswap settings

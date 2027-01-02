@@ -9,6 +9,8 @@
   register: proxmox_acme_account_list_results
   become: true
   changed_when: false
+  # Read-only, so it also runs in --check
+  check_mode: false
 
 - name: Block for setting up the ACME account and config
   when: proxmox_acme.account.name not in proxmox_acme_account_list_results.stdout
@@ -21,6 +23,8 @@
           pvesh get /cluster/acme/meta --output-format json
       register: proxmox_acme_tos_results
       become: true
+      # Read-only, so it also runs in --check
+      check_mode: false
       changed_when: true
 
     # Extract the TOS URL
