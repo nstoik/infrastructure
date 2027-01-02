@@ -55,12 +55,16 @@
           loop: "{{ workstation_pipx_packages }}"
           loop_control:
             label: "{{ item.name }}"
+          register: workstation_pipx_installed
 
+        # In --check, an app that isn't installed yet has nothing to inject into
+        # (the module reports an empty application for it), so skip it there
         - name: Inject the extra packages
           community.general.pipx:
-            name: "{{ item.name }}"
+            name: "{{ item.item.name }}"
             state: inject
-            inject_packages: "{{ item.inject }}"
-          loop: "{{ workstation_pipx_packages | selectattr('inject', 'defined') }}"
+            inject_packages: "{{ item.item.inject }}"
+          loop: "{{ workstation_pipx_installed.results | selectattr('item.inject', 'defined') }}"
           loop_control:
-            label: "{{ item.name }}"
+            label: "{{ item.item.name }}"
+          when: item.application | length > 0 or not ansible_check_mode
