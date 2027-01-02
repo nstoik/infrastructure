@@ -5,7 +5,7 @@
 # inputs (via base_user dict):
 #   - base_user.name: username to install dotfiles for
 #   - base_user.dotfiles.install: boolean
-#   - base_user.dotfiles.profile: dotbot profile (default: server)
+#   - base_user.dotfiles.profile: dotbot profile (default: base_dotfiles_profile)
 #   - base_user.dotfiles.repo: git repo URL (default: base_dotfiles_repo)
 #   - base_user.dotfiles.dir: local clone path (default: /home/<user>/dotfiles)
 
@@ -17,7 +17,7 @@
     dotfiles_user: "{{ base_user.name }}"
     dotfiles_dir: "{{ base_user.dotfiles.dir | default('/home/' + base_user.name + '/dotfiles') }}"
     dotfiles_repo: "{{ base_user.dotfiles.repo | default(base_dotfiles_repo) }}"
-    dotfiles_profile: "{{ base_user.dotfiles.profile | default('server') }}"
+    dotfiles_profile: "{{ base_user.dotfiles.profile | default(base_dotfiles_profile) }}"
   block:
     - name: Install ZSH and ACL
       ansible.builtin.package:

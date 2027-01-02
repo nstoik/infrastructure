@@ -10,6 +10,10 @@ ansible_host: ops.home.stechsolutions.ca
 # private key (~/.ssh/id_ed25519_ansible); see docs/USAGE.md#the-ansible-user
 base_ansible_controller: true
 
+# The controller dotfiles profile is server plus ~/.ssh/known_hosts_ansible,
+# so plain ssh from here trusts the lab hosts' keys without prompting
+base_dotfiles_profile: controller
+
 # TODO: Remove this override once Issue #44 (neofetch -> fastfetch migration) is merged.
 # neofetch was removed from Ubuntu 26.04, which ships fastfetch instead, so this
 # host overrides base_packages to swap it out.
